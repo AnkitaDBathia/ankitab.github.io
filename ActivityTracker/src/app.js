@@ -89,6 +89,7 @@ function appearance() {
     mode === "system" ? (media.matches ? "dark" : "light") : mode;
 }
 media.addEventListener("change", appearance);
+let lastVisualPage;
 function render() {
   appearance();
   root.innerHTML =
@@ -97,6 +98,10 @@ function render() {
       : data
         ? renderView(data, state, session.user.email ?? "")
         : '<div class="loading" role="status">Opening your journey…</div>';
+  const visualPage=session?state.page:'auth';
+  if(lastVisualPage!==visualPage) root.querySelector('main')?.classList.add('page-arrive');
+  lastVisualPage=visualPage;
+
 }
 function showError(error) {
   let el = root.querySelector("[data-error]");
