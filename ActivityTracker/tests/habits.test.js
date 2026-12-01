@@ -206,3 +206,14 @@ it('renders all habits and refreshable week month year chart ranges',()=>{
   assert.ok(document.querySelector('.insight-card').textContent.includes(period===7?'30':'60'));
  }
 });
+
+it('shows chart values and individual dates without hover',()=>{
+ const a=habit(), data=dataFor(a,[log(a,'2026-10-25')]);
+ document.body.innerHTML=renderView(data,{page:'reports',day:'2026-10-25',period:7},'');
+ assert.equal(document.querySelectorAll('.bar-value').length,7);
+ assert.equal(document.querySelector('time').textContent,'19 Oct');
+ assert.equal(document.querySelectorAll('time')[6].textContent,'25 Oct');
+ assert.equal(document.querySelectorAll('.bar-value')[6].textContent,'30');
+ assert.ok(document.querySelector('.insight-result').textContent.includes('daily goals reached'));
+ assert.ok(document.querySelector('.labeled-bars').textContent.includes('No entry'));
+});

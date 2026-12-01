@@ -90,6 +90,25 @@ function appearance() {
 }
 media.addEventListener("change", appearance);
 let lastVisualPage;
+let scrollFrame=0;
+function updatePracticeArt() {
+  scrollFrame=0;
+  const layout=root.querySelector('.practice-layout');
+  if(!layout) return;
+  const panels=[...layout.querySelectorAll('.practice-content > details[data-panel]')].filter(p=>['build','maintain','replace'].includes(p.dataset.panel));
+  const selected=panels.filter(p=>p.getBoundingClientRect().top<=window.innerHeight*.45).at(-1)??panels[0];
+  const section=selected?.dataset.panel??'build';
+  layout.dataset.section=section;
+  layout.querySelectorAll('[data-section]').forEach(button=>button.setAttribute('aria-current',String(button.dataset.section===section)));
+}
+window.addEventListener('scroll',()=>{ if(!scrollFrame) scrollFrame=requestAnimationFrame(updatePracticeArt); },{passive:true});
+window.addEventListener('resize',()=>{ if(!scrollFrame) scrollFrame=requestAnimationFrame(updatePracticeArt); });
+root.addEventListener('click',event=>{
+  const button=event.target.closest('[data-section]');
+  if(!button) return;
+  const panel=root.querySelector(`details[data-panel="${button.dataset.section}"]`);
+  if(panel) { panel.open=true; panel.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'}); }
+});
 function render() {
   appearance();
   root.innerHTML =
@@ -101,6 +120,7 @@ function render() {
   const visualPage=session?state.page:'auth';
   if(lastVisualPage!==visualPage) root.querySelector('main')?.classList.add('page-arrive');
   lastVisualPage=visualPage;
+  updatePracticeArt();
 
 }
 function showError(error) {
