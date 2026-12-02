@@ -20,6 +20,7 @@ export function latestCompletion(logs, activityId) {
 }
 
 export function goalProgress(activity, item, logs, day, timezone) {
+  logs=logs.filter(l=>l.entry_type!=="started");
   const goal = Number(item ? item.goal : activity.daily_goal);
   if (!Number.isFinite(goal) || goal <= 0) return null;
   const daily = !item || item.goal_period === "daily";

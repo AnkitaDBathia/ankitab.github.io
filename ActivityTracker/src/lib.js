@@ -51,6 +51,7 @@ export function validateFields(fields, values) {
   return errors;
 }
 export const quantity = (log) => {
+  if(log.entry_type==='started') return 0;
   const value = log.quantity_field_id ? log.values[log.quantity_field_id] : 0;
   return typeof value === "number" ? value : 0;
 };
@@ -65,7 +66,7 @@ export const onDay = (logs, day, tz) =>
 export const completed = (logs, id) =>
   logs.some(
     (l) =>
-      l.activity_id === id &&
+      l.entry_type!=="started" && l.activity_id === id &&
       l.field_snapshot.some(
         (f) => f.type === "boolean" && l.values[f.id] === true,
       ),

@@ -17,7 +17,18 @@ const empty =
 const cardIcon = (a) =>
   `<span class="activity-icon ${h(a.icon)}">${icon(a.icon)}</span>`;
 
+export function smallStepAction(activity,item,daily) {
+  const step=(item??activity).small_step;
+  if(!step||activity.archived||item?.archived||typeOf(activity)!=='build'||(!item&&activity.item_based)) return '';
+  const entry=daily.find(l=>l.entry_type==='started'&&l.activity_id===activity.id&&(l.item_id??null)===(item?.id??null));
+  const done=!item&&completed(daily,activity.id);
+  if(done) return '';
+  return `<div class="small-step"><small>${h(step)}</small>${entry?`<span>Started</span>${button('Undo','undo-log',entry.id,'text-button')}`:`<button type="button" data-action="small-step" data-id="${h(item?.id??activity.id)}">Did my small step</button>`}</div>`;
+}
 export function activityAction(activity, daily, cls = "primary", compact = false) {
+  return smallStepAction(activity,null,daily)+normalActivityAction(activity,daily,cls,compact);
+}
+function normalActivityAction(activity, daily, cls = "primary", compact = false) {
   if(typeOf(activity)!=="build") return button("Record outcome", "entry", activity.id, cls);
   if (quickDoneValues(activity)) {
     const done = completed(daily, activity.id);
@@ -44,7 +55,7 @@ function favouriteButton(item) {
 export function balancePanel(activity,item,data) {
   if (!(item??activity).balance_enabled || !activity.quantity_field_id) return '';
   const matches=l=>l.activity_id===activity.id && (l.item_id??null)===(item?.id??null);
-  const deposits=data.logs.filter(matches), usages=(data.usages??[]).filter(matches);
+  const deposits=data.logs.filter(l=>l.entry_type!=="started"&&matches(l)), usages=(data.usages??[]).filter(matches);
   const amount=l=>Number(l.values[l.quantity_field_id]??0);
   const lifetime=deposits.reduce((s,l)=>s+amount(l),0),available=lifetime-usages.reduce((s,l)=>s+amount(l),0);
   const id=item?.id??activity.id;
@@ -52,7 +63,7 @@ export function balancePanel(activity,item,data) {
 }
 
 export function targetSummary(activity, item, data, day, showLog = false) {
-  const bank=balancePanel(activity,item,data);
+  const bank=balancePanel(activity,item,data)+(item?smallStepAction(activity,item,data.logs.filter(l=>habitDay(l,data.settings.timezone)===day)):"" );
   const canLog=!activity.archived && !item?.archived;
   if(Array.isArray(data.revisions)) {
     const cfg=dayConfiguration(data,activity,day);
@@ -78,7 +89,7 @@ function cardTargets(activity, data, day) {
   return (
     targetSummary(activity, null, data, day) +
     favouritesFirst(data.items)
-      .filter((i) => i.activity_id === activity.id && !i.archived && (i.goal || i.balance_enabled))
+      .filter((i) => i.activity_id === activity.id && !i.archived && (i.goal || i.balance_enabled || i.small_step))
       .map((i) => targetSummary(activity, i, data, day, true))
       .join("")
   );
@@ -88,8 +99,8 @@ function dashboard(data, state, active, daily) {
   const { day } = state;
   const panel = (key, title, count, body, open = true) => `<details class="habit-panel" data-panel="${h(key)}" ${(state.panels?.[key] ?? open) ? 'open' : ''}><summary><strong>${h(title)}</strong><span>${h(count)}</span></summary>${body}</details>`;
   const buildRow = a => {
-    const done = !!quickDoneValues(a), count = daily.filter(l=>l.activity_id===a.id).length;
-    const metric = done ? (completed(daily,a.id)?'Done':'Not yet') : `${a.quantity_field_id?total(daily,a.id):count} ${a.quantity_field_id?a.unit:'entries'}`;
+    const done = !!quickDoneValues(a), count = daily.filter(l=>l.activity_id===a.id&&l.entry_type!=="started").length;
+    const metric = done ? (completed(daily,a.id)?'Done':daily.some(l=>l.activity_id===a.id&&l.entry_type==='started')?'Started':'Not yet') : `${a.quantity_field_id?total(daily,a.id):count} ${a.quantity_field_id?a.unit:'entries'}`;
     const targets = cardTargets(a,data,day);
     const heading = `<div class="habit-row-heading">${cardIcon(a)}<div><a href="#activity/${h(a.id)}"><strong>${h(a.name)}</strong></a><small>${h(metric)}${!scheduled(configurationAt(data,a,day)??a,day)?' · Not scheduled':''}</small></div></div>`;
     const actions = activityAction(a,daily,'card-action',true);
@@ -124,7 +135,7 @@ export function logList(logs, data) {
                   `${f.label}: ${typeof log.values[f.id] === "boolean" ? (log.values[f.id] ? "Yes" : "No") : log.values[f.id]}`,
               )
               .join(" · "),
-          )}</p>${log.outcome ? `<p><strong>${h(outcomeLabel(log.outcome))}</strong>${log.habit_note ? ` - ${h(log.habit_note)}` : ""}</p>` : ""}${log.mood || log.mood_note ? `<p>${h([log.mood,log.mood_note].filter(Boolean).join(" - "))}</p>` : ""}<small>${h(formatInTimeZone(log.occurred_at, log.habit_timezone ?? data.settings.timezone, "MMM d, yyyy · HH:mm"))} · ${h(a.name)}</small></div><button class="icon-button" data-action="edit-log" data-id="${h(log.id)}" aria-label="Edit ${h(a.name)} entry">✎</button><button class="icon-button danger" data-action="delete-log" data-id="${h(log.id)}" aria-label="Delete ${h(a.name)} entry">×</button></article>`;
+          )}</p>${log.entry_type==='started'?`<p><strong>Started</strong> - ${h(log.small_step_snapshot)}</p>`:''}${log.outcome ? `<p><strong>${h(outcomeLabel(log.outcome))}</strong>${log.habit_note ? ` - ${h(log.habit_note)}` : ""}</p>` : ""}${log.mood || log.mood_note ? `<p>${h([log.mood,log.mood_note].filter(Boolean).join(" - "))}</p>` : ""}<small>${h(formatInTimeZone(log.occurred_at, log.habit_timezone ?? data.settings.timezone, "MMM d, yyyy · HH:mm"))} · ${h(a.name)}</small></div>${log.entry_type!=='started'?`<button class="icon-button" data-action="edit-log" data-id="${h(log.id)}" aria-label="Edit ${h(a.name)} entry">✎</button>`:''}<button class="icon-button danger" data-action="delete-log" data-id="${h(log.id)}" aria-label="Delete ${h(a.name)} entry">×</button></article>`;
         })
         .join("")}</div>`
     : empty;
@@ -167,7 +178,7 @@ export function renderView(data, state, email, guestMode = defaultGuestMode) {
       .join("")}</section>`;
   if (detail) {
     const a = detail;
-    content = `<div class="detail-summary"><div class="panel stat"><small>SELECTED DAY</small><strong>${quickDoneValues(a) ? (completed(daily, a.id) ? "Done" : "Not yet") : a.quantity_field_id ? total(daily, a.id) : daily.filter((l) => l.activity_id === a.id).length} <span>${quickDoneValues(a) ? "" : h(a.quantity_field_id ? a.unit : "entries")}</span></strong>${completed(daily, a.id) ? "✓ Completed" : ""}</div><div class="panel stat"><small>ALL TIME</small><strong>${a.quantity_field_id ? total(data.logs, a.id) : data.logs.filter((l) => l.activity_id === a.id).length} <span>${h(a.quantity_field_id ? a.unit : "entries")}</span></strong></div></div>${targetSummary(a, null, data, day)}<div class="section-heading">${button("Configure activity", "configure", a.id)}${a.archived ? "<span>Archived</span>" : activityAction(a, daily, "primary")}</div>`;
+    content = `<div class="detail-summary"><div class="panel stat"><small>SELECTED DAY</small><strong>${quickDoneValues(a) ? (completed(daily, a.id) ? "Done" : "Not yet") : a.quantity_field_id ? total(daily, a.id) : daily.filter((l) => l.activity_id === a.id && l.entry_type!=="started").length} <span>${quickDoneValues(a) ? "" : h(a.quantity_field_id ? a.unit : "entries")}</span></strong>${completed(daily, a.id) ? "✓ Completed" : ""}</div><div class="panel stat"><small>ALL TIME</small><strong>${a.quantity_field_id ? total(data.logs, a.id) : data.logs.filter((l) => l.activity_id === a.id && l.entry_type!=="started").length} <span>${h(a.quantity_field_id ? a.unit : "entries")}</span></strong></div></div>${targetSummary(a, null, data, day)}<div class="section-heading">${button("Configure activity", "configure", a.id)}${a.archived ? "<span>Archived</span>" : activityAction(a, daily, "primary")}</div>`;
     if(typeOf(a)!=="build") content = `${boundaryCard(a,data,day)}${button("Configure habit","configure",a.id)}`;
     if (a.item_based)
       content += `<div class="section-heading"><h2>${a.seed_key === "reading" ? "Your bookshelf" : a.seed_key === "mantra" ? "Your mantras" : "Your items"}</h2>${button("＋ Add item", "add-item", a.id)}</div><section class="panel">${
@@ -228,20 +239,21 @@ function reports(data, state) {
     const done=!!quickDoneValues(a);
     const unit=type==='maintain'?'achieved boundaries':type==='replace'?'successful replacements':done?'completed days':quantity?(measured[0]?.unit??a.unit):'entries';
     const chart=buckets.map(key=>{
-      const rows=own.filter(l=>bucket(habitDay(l,data.settings.timezone))===key);
+      const rows=own.filter(l=>l.entry_type!=="started"&&bucket(habitDay(l,data.settings.timezone))===key);
       const value=type!=='build'?rows.filter(l=>['achieved','replaced'].includes(l.outcome)).length:done?new Set(rows.filter(l=>completed([l],a.id)).map(l=>habitDay(l,data.settings.timezone))).size:quantity?total(rows,a.id):rows.length;
       const range=days.filter(day=>bucket(day)===key);
       const progress=habitSummary({...data,logs:own},a,range);
       const missed=rows.some(l=>['not_achieved','not_replaced'].includes(l.outcome));
-      const status=type==='replace'?(missed?'Mixed / missed':value>0?'Replaced':rows.length?'N/A':'No entry'):progress.achieved>0?'Done':missed?'Missed':progress.practised>0?'Partial':rows.length?'Not done':progress.unknown===range.length?'Unknown':progress.applicable===0?'Off day':'No entry';
+      const status=type==='replace'?(missed?'Mixed / missed':value>0?'Replaced':rows.length?'N/A':'No entry'):progress.achieved>0?'Done':missed?'Missed':progress.practised>0?'Partial':progress.started>0?'Started':rows.length?'Not done':progress.unknown===range.length?'Unknown':progress.applicable===0?'Off day':'No entry';
       return {key,value,status,label:period===365?(type==='replace'?`${progress.successes} replaced`: `${progress.achieved} goals`):status};
     });
     const sum=chart.reduce((n,p)=>n+p.value,0),max=Math.max(1,...chart.map(p=>p.value));
     const summary=habitSummary({...data,logs},a,days);
     const headline=done?`Done on ${sum} ${sum===1?"day":"days"}`:type==='maintain'?`Boundary kept ${sum} ${sum===1?"time":"times"}`:type==='replace'?`${sum} successful replacements`:`${sum.toLocaleString()} ${unit}`;
     const completion=type==='replace'?`${summary.incomplete} not replaced`:summary.goalDays?`${summary.achieved} / ${summary.goalDays} daily goals reached`:type==='maintain'?`${summary.achieved} / ${summary.recorded} recorded days achieved`:`${summary.practised} days with progress`;
+    const startNote=summary.started?`${summary.started} ${summary.started===1?'day':'days'} with a small step. `:'';
     const details=type==='maintain'||type==='replace'?`${own.filter(l=>['not_achieved','not_replaced'].includes(l.outcome)).length} ${type==='maintain'?'not achieved':'not replaced'}; ${own.filter(l=>l.outcome==='not_applicable').length} not applicable`:measured.length>1?'Measurements changed: chart shows entry counts.':`${new Set(own.map(l=>habitDay(l,data.settings.timezone))).size} ${new Set(own.map(l=>habitDay(l,data.settings.timezone))).size===1?"day":"days"} recorded`;
-    return `<article class="insight-card"><header>${cardIcon(a)}<a href="#activity/${h(a.id)}">${h(a.name)}</a></header><div class="insight-result"><strong>${h(headline)}</strong><span>${h(completion)}</span></div><div class="insight-bars labeled-bars" role="list" aria-label="${h(a.name)}: ${h(unit)} by ${period===365?'month':'day'}">${chart.map(p=>`<div class="labeled-column" role="listitem" aria-label="${h(p.key)}: ${p.value} ${h(unit)}, ${h(p.status)}"><strong class="bar-value">${p.value}</strong><div class="bar-track"><span class="bar-fill ${p.status==='Done'||p.status==='Replaced'?'bar-done':p.status==='Missed'||p.status==='Not done'?'bar-missed':'bar-partial'}" style="height:${100*p.value/max}%"></span>${p.value===0?'<i class="bar-zero"></i>':''}</div><time datetime="${h(p.key)}">${h(formatInTimeZone(`${p.key}${period===365?'-01':''}T12:00:00Z`,'UTC',period===365?'MMM':'dd MMM'))}</time><small class="bar-status">${h(p.label)}</small></div>`).join('')}</div><small class="insight-explanation">${h(details)}${summary.missing?` ? ${summary.missing} scheduled days without an entry`:''}${summary.unknown?` ? ${summary.unknown} days with unknown historical targets`:''}</small></article>`;
+    return `<article class="insight-card"><header>${cardIcon(a)}<a href="#activity/${h(a.id)}">${h(a.name)}</a></header><div class="insight-result"><strong>${h(headline)}</strong><span>${h(completion)}</span></div><div class="insight-bars labeled-bars" role="list" aria-label="${h(a.name)}: ${h(unit)} by ${period===365?'month':'day'}">${chart.map(p=>`<div class="labeled-column" role="listitem" aria-label="${h(p.key)}: ${p.value} ${h(unit)}, ${h(p.status)}"><strong class="bar-value">${p.value}</strong><div class="bar-track"><span class="bar-fill ${p.status==='Done'||p.status==='Replaced'?'bar-done':p.status==='Missed'||p.status==='Not done'?'bar-missed':'bar-partial'}" style="height:${100*p.value/max}%"></span>${p.value===0?'<i class="bar-zero"></i>':''}</div><time datetime="${h(p.key)}">${h(formatInTimeZone(`${p.key}${period===365?'-01':''}T12:00:00Z`,'UTC',period===365?'MMM':'dd MMM'))}</time><small class="bar-status">${h(p.label)}</small></div>`).join('')}</div><small class="insight-explanation">${h(startNote+details)}${summary.missing?` ? ${summary.missing} scheduled days without an entry`:''}${summary.unknown?` ? ${summary.unknown} days with unknown historical targets`:''}</small></article>`;
   });
   return `<div class="report-controls">${select('Period','period',[[7,'Week - last 7 days'],[0,'Month - to date'],[365,'Year - to date']],period,'data-change="period"')}${input('Ending on','report-end',end,'date','data-change="report-end"')}</div><div class="insight-overview"><strong>${practiced} / ${activities.length} habits recorded</strong><span>${logs.length} entries</span><span>${h(start)} to ${h(end)}</span></div><p class="insight-note muted">Values and dates are shown on every bar. Green = achieved; amber = progress; red = recorded miss. No entry means unrecorded. Year view shows monthly totals; each chart has its own scale.</p><div class="insight-grid">${cards.join('')||'<p>No habits yet.</p>'}</div><details class="insight-records"><summary>Detailed records (${logs.length})</summary>${logList(logs,data)}</details><details><summary>Weekly reflection</summary>${button('Reflect on this week','reflection')}</details>`;
 }

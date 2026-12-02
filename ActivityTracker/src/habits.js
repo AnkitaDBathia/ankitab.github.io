@@ -20,7 +20,7 @@ export function dayConfiguration(data, activity, day, logs = data.logs) {
 // Keep different measurement definitions separate when a habit changes over time.
 export function measurementTotals(logs, activity) {
   const totals=new Map();
-  for(const log of logs.filter(l=>l.activity_id===activity.id && l.quantity_field_id)) {
+  for(const log of logs.filter(l=>l.entry_type!=="started" && l.activity_id===activity.id && l.quantity_field_id)) {
     const field=log.field_snapshot?.find(f=>f.id===log.quantity_field_id);
     const value=log.values[log.quantity_field_id];
     if(typeof value!=='number') continue;
@@ -43,6 +43,8 @@ export function validateHabit(a) {
   if (typeOf(a)!=='build' && (a.item_based || a.daily_goal!=null)) throw new Error('Daily quantity goals and items are for Build habits.');
 }
 export function habitSummary(data,a,days) {
+  const starts=new Set(data.logs.filter(l=>l.entry_type==='started'&&l.activity_id===a.id&&days.includes(habitDay(l,data.settings.timezone))).map(l=>habitDay(l,data.settings.timezone)));
+  data={...data,logs:data.logs.filter(l=>l.entry_type!=='started')};
   const type=typeOf(a), tz=data.settings.timezone;
   const today=localDay(new Date(),tz), byDay=new Map();
   for(const log of data.logs) {
@@ -51,7 +53,7 @@ export function habitSummary(data,a,days) {
     if(!byDay.has(day)) byDay.set(day,[]);
     byDay.get(day).push(log);
   }
-  const result={type,actual:0,recorded:0,achieved:0,applicable:0,missing:0,na:0,unknown:0,opportunities:0,successes:0,incomplete:0,goalDays:0,practised:0};
+  const result={type,started:starts.size,actual:0,recorded:0,achieved:0,applicable:0,missing:0,na:0,unknown:0,opportunities:0,successes:0,incomplete:0,goalDays:0,practised:0};
   for(const day of days) {
     if(day>today) continue;
     const logs=byDay.get(day)??[];

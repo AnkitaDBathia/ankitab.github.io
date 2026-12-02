@@ -207,6 +207,12 @@ export function createGuestStore(storage) {
       if(row.habit_note && row.habit_note.length>10000) throw new Error('Note is too long.');
       row.field_snapshot = old?.field_snapshot ?? structuredClone(a.fields);
       row.quantity_field_id = old ? old.quantity_field_id : a.quantity_field_id;
+      if(row.entry_type==='started') {
+        const step=row.item_id?data.items.find(i=>i.id===row.item_id)?.small_step:a.small_step;
+        if(typeOf(a)!=='build'||!step?.trim()) throw new Error('Configure a small starting step first.');
+        if(data.logs.some(l=>l.id!==row.id&&l.entry_type==='started'&&l.activity_id===a.id&&(l.item_id??null)===(row.item_id??null)&&habitDay(l,data.settings.timezone)===row.habit_day)) throw new Error('Small step already recorded today.');
+        row.small_step_snapshot=old?.small_step_snapshot??step;row.values={};row.field_snapshot=[];row.quantity_field_id=null;
+      }
       const errors = validateFields(row.field_snapshot, row.values);
       if (Object.keys(errors).length)
         throw new Error(Object.values(errors).join(" "));

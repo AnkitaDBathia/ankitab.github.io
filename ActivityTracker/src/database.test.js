@@ -48,6 +48,7 @@ beforeAll(
     await db.exec(readFileSync(new URL("../supabase/migrations/202611020001_unified_habits.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../supabase/migrations/202611020002_account_admins.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../supabase/migrations/202611120001_balances.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../supabase/migrations/202612020001_small_steps.sql", import.meta.url), "utf8"));
     await asUser(alice);
     await db.exec("select public.initialize_journey();");
     water = (await db.query("select id from activities where seed_key='water'"))
@@ -374,4 +375,15 @@ it('keeps item balances independent within the same activity',async()=>{
  await assert.rejects(db.query("insert into activity_logs(user_id,activity_id,item_id,values,entry_type) values($1,$2,$3,'{\"q\":1}','used')",[alice,a,items[1].id]),/balance/);
  await db.query("insert into activity_logs(user_id,activity_id,item_id,values,entry_type) values($1,$2,$3,'{\"q\":9}','used')",[alice,a,items[0].id]);
  await assert.rejects(db.query("update activities set unit='minutes' where id=$1",[a]),/measurement/);
+});
+
+it('records preparation without completing or funding a habit, and prevents duplicate starts',async()=>{
+ await asUser(alice);
+ const a=(await db.query("insert into activities(user_id,name,small_step,fields,quantity_field_id,unit,balance_enabled) values($1,'Small practice','Sit down',$2,'q','chants',true) returning id",[alice,[{id:'q',type:'number',label:'Count',required:true,options:[],min:0,max:null}]])).rows[0].id;
+ const started=(await db.query("insert into activity_logs(user_id,activity_id,entry_type,values) values($1,$2,'started','{\"q\":999}') returning *",[alice,a])).rows[0];
+ assert.equal(started.quantity_field_id,null);assert.deepEqual(started.values,{});assert.equal(started.small_step_snapshot,'Sit down');
+ await assert.rejects(db.query("insert into activity_logs(user_id,activity_id,entry_type,values) values($1,$2,'started','{}')",[alice,a]),/duplicate/);
+ await assert.rejects(db.query("insert into activity_logs(user_id,activity_id,entry_type,values) values($1,$2,'used','{\"q\":1}')",[alice,a]),/balance/);
+ await db.query("insert into activity_logs(user_id,activity_id,values) values($1,$2,'{\"q\":1}')",[alice,a]);
+ await db.query('delete from activity_logs where id=$1',[started.id]);
 });

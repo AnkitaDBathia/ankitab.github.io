@@ -176,6 +176,10 @@ async function mutate(table, row, id) {
   if (["activities", "activity_items"].includes(table)) await refresh();
   render();
   if (table === "activity_logs") {
+    if(saved.entry_type==='started') {
+      notify('You showed up. Small step recorded.',()=>undoEntry(saved.id));
+      return;
+    }
     const activity = data.activities.find((a) => a.id === saved.activity_id);
     const item = data.items.find((i) => i.id === saved.item_id);
     const day = habitDay(saved, data.settings.timezone);
@@ -254,7 +258,7 @@ root.addEventListener("click", async (e) => {
   pending.add(key);
   target.disabled = true;
   const originalLabel = target.textContent;
-  if (["mark-done", "water", "undo-log", "increment-item", "habit-outcome"].includes(action))
+  if (["mark-done", "water", "undo-log", "increment-item", "habit-outcome", "small-step"].includes(action))
     target.textContent = action === "undo-log" ? "Undoing..." : "Saving...";
   try {
     if (action === "auth-mode") {
@@ -363,6 +367,11 @@ root.addEventListener("click", async (e) => {
         await refresh();
         notify('Balance used.');
       });
+    }
+    if (action === "small-step") {
+      const parent=item?data.activities.find(a=>a.id===item.activity_id):activity;
+      await mutate('activity_logs',{id:crypto.randomUUID(),activity_id:parent.id,item_id:item?.id??null,entry_type:'started',values:{},occurred_at:automaticOccurrence(state.day,data.settings.timezone)});
+      return;
     }
     if (action === "increment-item") {
       const parent = data.activities.find(a => a.id === item?.activity_id);

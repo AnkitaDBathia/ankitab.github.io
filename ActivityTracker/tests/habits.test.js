@@ -4,7 +4,7 @@ import { Window } from 'happy-dom';
 import { habitSummary, measurementTotals, weekStart, dayConfiguration } from '../src/habits.js';
 import { activityForm } from '../src/forms.js';
 import { outcomeForm, boundaryCard, reflectionForm } from '../src/habit-ui.js';
-import { balancePanel, renderView } from '../src/views.js';
+import { smallStepAction, balancePanel, renderView } from '../src/views.js';
 import { createGuestStore } from '../src/guest.js';
 import { localDay, onDay } from '../src/lib.js';
 import { searchLogs } from '../src/journal.js';
@@ -216,4 +216,18 @@ it('shows chart values and individual dates without hover',()=>{
  assert.equal(document.querySelectorAll('.bar-value')[6].textContent,'30');
  assert.ok(document.querySelector('.insight-result').textContent.includes('daily goals reached'));
  assert.ok(document.querySelector('.labeled-bars').textContent.includes('No entry'));
+});
+
+it('keeps Started separate from completion and quantity totals',()=>{
+ const a={...habit(),small_step:'Open the book'};
+ const start=log(a,days[0],{entry_type:'started',values:{},quantity_field_id:null,field_snapshot:[],small_step_snapshot:a.small_step});
+ const data=dataFor(a,[start]);
+ let summary=habitSummary(data,a,[days[0]]);
+ assert.equal(summary.started,1);assert.equal(summary.achieved,0);assert.equal(summary.actual,0);
+ document.body.innerHTML=smallStepAction(a,null,[start]);
+ assert.ok(document.body.textContent.includes('Started'));
+ assert.equal(document.querySelector('[data-action="small-step"]'),null);
+ assert.ok(document.querySelector('[data-action="undo-log"]'));
+ data.logs.push(log(a,days[0]));summary=habitSummary(data,a,[days[0]]);
+ assert.equal(summary.achieved,1);assert.equal(summary.actual,30);
 });

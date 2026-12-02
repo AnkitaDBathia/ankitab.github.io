@@ -128,7 +128,7 @@ export function itemForm(activity, save, item) {
    ],
    item?.goal_period ?? "total",
  )}
-${checkbox("Track available balance", "balance_enabled", item?.balance_enabled)}
+${input("Small starting step (optional preparation)", "small_step", item?.small_step, "text", 'maxlength="200" placeholder="e.g. Sit down quietly"')}${checkbox("Track available balance", "balance_enabled", item?.balance_enabled)}
  <button class="primary wide">Save item</button>`,
     async (form) =>
       save(
@@ -140,6 +140,7 @@ ${checkbox("Track available balance", "balance_enabled", item?.balance_enabled)}
           status: valueOf(form, "status") || "Not Started",
           goal: numberOrNull(valueOf(form, "goal")),
           goal_period: valueOf(form, "goal_period"),
+          small_step: valueOf(form,"small_step").trim(),
           balance_enabled: checked(form,"balance_enabled"),
         },
         item?.id,

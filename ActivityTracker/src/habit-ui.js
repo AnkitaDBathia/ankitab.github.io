@@ -9,7 +9,7 @@ export function habitConfig(save,activity,buildEditor) {
     ${select('Habit type','habit_type',[['build','Build — develop a positive habit'],['maintain','Maintain — keep a boundary'],['replace','Replace — choose a healthier response']],typeOf(activity))}
     <div data-maintain>${textarea('Boundary or rule','boundary',activity?.boundary)}</div>
     <div data-replace>${textarea('Unwanted behaviour or trigger','unwanted_behavior',activity?.unwanted_behavior)}${textarea('Healthy replacement','replacement',activity?.replacement)}${input('Optional measurement unit','unit',activity?.unit,'text','placeholder="e.g. minutes or pages"')}</div>
-    <div data-build>${button('Tracking options and goals','build-options')}</div>
+    <div data-build>${input('Small starting step (optional)','small_step',activity?.small_step,'text','maxlength="200" placeholder="e.g. Put on my yoga clothes"')}<p class="muted">Preparation only: records Started, not completion. For actual chants, pages or minutes, use normal quantity logging.</p>${button('Tracking options and goals','build-options')}</div>
     <details><summary>More options</summary>${textarea('Description','description',activity?.description)}${input('Category (optional)','category',activity?.category,'text','maxlength="100"')}${select('Icon','icon',Object.entries(symbols).map(([key,val])=>[key,`${val} ${key}`]),activity?.icon??'sparkles')}
     <fieldset><legend>Applicable days</legend><div class="habit-days">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,i)=>checkbox(label,`day-${i}`,(activity?.applicable_days??[0,1,2,3,4,5,6]).includes(i))).join('')}</div></fieldset>
     ${checkbox('Show on dashboard','show_on_dashboard',activity?.show_on_dashboard!==false)}</details>
@@ -19,7 +19,7 @@ export function habitConfig(save,activity,buildEditor) {
     const type=valueOf(form,'habit_type');
     const measurement={id:'measurement',label:valueOf(form,'unit')||'Amount',type:'number',required:false,default_value:null,position:0,options:[],min:0,max:null};
     const row={...activity,name:valueOf(form,'name').trim(),habit_type:type,description:valueOf(form,'description'),category:valueOf(form,'category'),icon:valueOf(form,'icon'),
-      boundary:valueOf(form,'boundary'),unwanted_behavior:valueOf(form,'unwanted_behavior'),replacement:valueOf(form,'replacement'),
+      small_step:type==='build'?valueOf(form,'small_step').trim():'',boundary:valueOf(form,'boundary'),unwanted_behavior:valueOf(form,'unwanted_behavior'),replacement:valueOf(form,'replacement'),
       show_on_dashboard:checked(form,'show_on_dashboard'),applicable_days:[0,1,2,3,4,5,6].filter(i=>checked(form,`day-${i}`)),
       position:activity?.position??5,archived:activity?.archived??false};
     if(type!=='build') Object.assign(row,{item_based:false,daily_goal:null,presets:[],unit:type==='replace'?valueOf(form,'unit'):'',
