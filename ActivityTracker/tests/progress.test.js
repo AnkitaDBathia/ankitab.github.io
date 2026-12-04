@@ -237,3 +237,20 @@ it("derives compact target amounts and a remaining shortcut", async () => {
   assert.deepEqual(quickQuantityValues(a,24),{q:24});
   for (const invalid of [0,-1,NaN,Infinity,109]) assert.equal(quickQuantityValues(a,invalid),null);
 });
+
+it("shows a newly added item's goal despite an older activity snapshot",()=>{
+ const a={...activity,seed_key:'mantra',daily_goal:null};
+ const item={id:'new-item',activity_id:'a',name:'Uvasagram',goal:9,goal_period:'daily',small_step:'Sit quietly'};
+ const snapshot={...a,items:[]};
+ const data={settings:{timezone:'UTC'},items:[item],logs:[{id:'first',activity_id:'a',item_id:'other',occurred_at:'2026-12-04T06:00:00Z',habit_snapshot:snapshot,values:{q:3},quantity_field_id:'q'}],revisions:[{activity_id:'a',effective_day:'2026-12-04',snapshot:{...snapshot,items:[item]}}]};
+ const html=targetSummary(a,item,data,'2026-12-04',true);
+ assert.ok(html.includes('Uvasagram - Daily target: 0 / 9'));
+ assert.ok(html.includes('data-action="increment-item" data-id="new-item"'));
+ assert.ok(html.includes('data-action="small-step"'));
+ const past=targetSummary(a,item,data,'2026-12-03',true);
+ assert.ok(past.includes('Uvasagram'));assert.ok(past.includes('Historical target unavailable'));
+ assert.ok(!past.includes('0 / 9'));
+ // An existing item must keep its frozen goal even when settings change.
+ data.logs[0].habit_snapshot={...snapshot,items:[{...item,goal:3}]};
+ assert.ok(targetSummary(a,item,data,'2026-12-04',true).includes('0 / 3'));
+});

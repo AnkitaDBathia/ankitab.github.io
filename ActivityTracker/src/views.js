@@ -65,13 +65,21 @@ export function balancePanel(activity,item,data) {
 export function targetSummary(activity, item, data, day, showLog = false) {
   const bank=balancePanel(activity,item,data)+(item?smallStepAction(activity,item,data.logs.filter(l=>habitDay(l,data.settings.timezone)===day)):"" );
   const canLog=!activity.archived && !item?.archived;
+  const unavailable=()=>`<div class="target-summary"><small>${h(item?.name??activity.name)}</small><small class="muted">Historical target unavailable</small>${bank}</div>`;
   if(Array.isArray(data.revisions)) {
     const cfg=dayConfiguration(data,activity,day);
-    if(!cfg) return bank + (item||activity.daily_goal?'<small class="muted">Historical target unavailable</small>':'');
+    if(!cfg) return item||activity.daily_goal||bank?unavailable():'';
     activity={...activity,...cfg,archived:activity.archived};
     if(item) {
-      const previous=cfg.items?.find(i=>i.id===item.id);
-      if(!previous) return bank;
+      let previous=cfg.items?.find(i=>i.id===item.id);
+      if(!previous) {
+        // An activity's earlier log may predate this item. Prefer the item's own
+        // recorded settings, then the dated revision, never today's settings for past dates.
+        const own=data.logs.filter(l=>l.activity_id===activity.id&&l.item_id===item.id&&habitDay(l,data.settings.timezone)===day&&l.habit_snapshot?.items?.some(i=>i.id===item.id))
+          .sort((a,b)=>(a.created_at??a.occurred_at).localeCompare(b.created_at??b.occurred_at)||a.id.localeCompare(b.id))[0];
+        previous=(own?.habit_snapshot??configurationAt(data,activity,day))?.items?.find(i=>i.id===item.id);
+      }
+      if(!previous) return unavailable();
       item={...item,...previous,archived:!canLog};
     }
   }
