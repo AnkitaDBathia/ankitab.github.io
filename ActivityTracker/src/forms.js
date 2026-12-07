@@ -3,6 +3,7 @@ import { habitConfig } from "./habit-ui.js";
 import { moods, supportsMood, attachDictation } from "./journal.js";
 import { formatInTimeZone } from "date-fns-tz";
 import {
+  parseQuickAmounts,
   completionOnly,
   simpleFields,
   automaticOccurrence,
@@ -129,6 +130,7 @@ export function itemForm(activity, save, item) {
    ],
    item?.goal_period ?? "total",
  )}
+${input("Quick-add amounts (optional)", "quick_amounts", item?.quick_amounts?.join(", "), "text", 'maxlength="200" placeholder="e.g. 1, 3, 9"')}<small class="muted">Up to 6 amounts, separated by commas. Leave blank for automatic suggestions. Target and remaining amounts are included.</small>
 ${input("Small starting step (optional preparation)", "small_step", item?.small_step, "text", 'maxlength="200" placeholder="e.g. Sit down quietly"')}${habitPlanFields(item)}${checkbox("Track available balance", "balance_enabled", item?.balance_enabled)}
  <button class="primary wide">Save item</button>`,
     async (form) =>
@@ -141,6 +143,7 @@ ${input("Small starting step (optional preparation)", "small_step", item?.small_
           status: valueOf(form, "status") || "Not Started",
           goal: numberOrNull(valueOf(form, "goal")),
           goal_period: valueOf(form, "goal_period"),
+          quick_amounts: parseQuickAmounts(valueOf(form, "quick_amounts")),
           small_step: valueOf(form,"small_step").trim(),
           ...readHabitPlan(form),
           balance_enabled: checked(form,"balance_enabled"),

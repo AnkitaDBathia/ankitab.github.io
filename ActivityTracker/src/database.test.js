@@ -50,6 +50,7 @@ beforeAll(
     await db.exec(readFileSync(new URL("../supabase/migrations/202611120001_balances.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../supabase/migrations/202612020001_small_steps.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../supabase/migrations/202612070001_habit_plans.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../supabase/migrations/202612070002_quick_amounts.sql", import.meta.url), "utf8"));
     await asUser(alice);
     await db.exec("select public.initialize_journey();");
     water = (await db.query("select id from activities where seed_key='water'"))
@@ -400,4 +401,13 @@ it("saves optional routine cues with existing ownership protection", async () =>
  assert.equal((await db.query("update activities set plan_when='Changed' where id=$1 returning id",[reading])).rows.length,0);
  await asUser(alice);
  await db.query("delete from activity_items where id=$1",[item.id]);
+});
+
+it('persists custom quick amounts and rejects invalid stored presets',async()=>{
+ await asUser(alice);
+ const item=(await db.query("insert into activity_items(user_id,activity_id,name,quick_amounts) values($1,$2,'Custom increments',array[3,5,7]) returning id",[alice,reading])).rows[0];
+ for(const values of ['array[0]','array[-1]','array[null]::numeric[]',"array['NaN']::numeric[]","array['Infinity']::numeric[]",'array[1,2,3,4,5,6,7]'])
+   await assert.rejects(db.query(`update activity_items set quick_amounts=${values} where id=$1`,[item.id]));
+ await db.query("update activity_items set quick_amounts='{}' where id=$1",[item.id]);
+ await db.query('delete from activity_items where id=$1',[item.id]);
 });

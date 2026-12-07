@@ -51,7 +51,18 @@ export function goalProgress(activity, item, logs, day, timezone) {
 export function completionOnly(activity) {
   return activity.fields.length === 1 && activity.fields[0].type === "boolean";
 }
-export function quickAmounts(goal, remaining = goal) {
+export function parseQuickAmounts(text) {
+  if (!text.trim()) return [];
+  const amounts = text.split(',').map(value => Number(value.trim()));
+  if (amounts.length > 6 || amounts.some(n => !Number.isFinite(n) || n <= 0))
+    throw new Error('Enter up to 6 positive amounts separated by commas, e.g. 1, 3, 9.');
+  return [...new Set(amounts)].sort((a, b) => a - b);
+}
+export function quickAmounts(goal, remaining = goal, custom = []) {
+  if (custom?.length) return [...new Set([...custom,
+    ...(Number.isFinite(goal) && goal > 0 ? [goal] : []),
+    ...(Number.isFinite(remaining) && remaining > 0 ? [remaining] : []),
+  ])].sort((a,b) => a-b);
   if (!Number.isFinite(goal) || goal <= 0) return [1];
   const divisor = goal <= 36 ? 3 : 9;
   const ideal = goal / divisor;
@@ -65,7 +76,9 @@ export function quickAmounts(goal, remaining = goal) {
     suggested = suggested.filter(n => n < remaining).slice(0, 2);
     suggested.push(remaining);
   }
-  return [...new Set([1, ...suggested, goal])].sort((a, b) => a - b);
+  return [...new Set([1, ...suggested, goal,
+    ...(Number.isFinite(remaining) && remaining > 0 ? [remaining] : []),
+  ])].sort((a, b) => a - b);
 }
 
 export function quickQuantityValues(activity, amount = 1) {

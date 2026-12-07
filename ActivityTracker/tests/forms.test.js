@@ -267,3 +267,15 @@ it("edits and clears an item's routine cues without changing its goal", async ()
  submit(form);await tick();
  assert.equal(saved.plan_when,'At 9 pm');assert.equal(saved.plan_where,'');assert.equal(saved.goal,9);
 });
+
+it("saves and clears custom item quick-add amounts", async () => {
+ let saved;
+ itemForm(activity, async row => {saved=row;}, {id:'b',name:'Long mantra',goal:108,quick_amounts:[3,5,7]});
+ let form=document.querySelector('dialog form');
+ assert.equal(form.elements.quick_amounts.value,'3, 5, 7');
+ form.elements.quick_amounts.value='4, 6';submit(form);await tick();
+ assert.deepEqual(saved.quick_amounts,[4,6]);assert.equal(saved.goal,108);
+ itemForm(activity, async row => {saved=row;}, {...saved,id:'b'});
+ form=document.querySelector('dialog form');form.elements.quick_amounts.value='';submit(form);await tick();
+ assert.deepEqual(saved.quick_amounts,[]);
+});

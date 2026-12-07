@@ -249,3 +249,7 @@ Run `ActivityTracker/supabase/migrations/202612020001_small_steps.sql` once afte
 Before deploying the When / Where fields, run `ActivityTracker/supabase/migrations/202612070001_habit_plans.sql` once in Supabase SQL Editor (after earlier migrations). Existing habits start with blank cues.
 
 Use Configure activity, or Edit on an individual mantra/item, to set **When?** (a time or routine, such as After dinner) and **Where?**. Both are optional and can be cleared. The dashboard and activity details show a compact line. These are current planning cues, not notifications or changes to schedules, historical targets, or completion counts.
+
+### Custom item quick-add amounts
+
+Run `ActivityTracker/supabase/migrations/202612070002_quick_amounts.sql` once before deploying this frontend. Edit a mantra/item and set **Quick-add amounts**, e.g. `3, 5, 7` for a longer chant. Up to six positive amounts are allowed; duplicates are removed. Leave blank to restore automatic suggestions. Goal cards also retain the full-target and remaining-to-finish shortcuts, and allow logging beyond the goal.

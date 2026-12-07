@@ -218,6 +218,8 @@ it("quick counter adds exactly one while preserving valid defaults", async () =>
 it("derives compact target amounts and a remaining shortcut", async () => {
   const {quickAmounts, quickQuantityValues} = await import("../src/tracking.js");
   assert.deepEqual(quickAmounts(9), [1,3,9]);
+  assert.deepEqual(quickAmounts(9,5), [1,3,5,9]);
+  assert.deepEqual(quickAmounts(108,80), [1,12,24,36,80,108]);
   assert.deepEqual(quickAmounts(27), [1,9,18,27]);
   assert.deepEqual(quickAmounts(108), [1,12,24,36,108]);
   assert.deepEqual(quickAmounts(108,5), [1,5,108]);
@@ -225,7 +227,13 @@ it("derives compact target amounts and a remaining shortcut", async () => {
   assert.deepEqual(quickAmounts(1), [1]);
   assert.deepEqual(quickAmounts(27,17), [1,9,17,27]);
   for (const goal of [9,27,108]) {
-    for (const remaining of [goal,5,0,-10]) assert.ok(quickAmounts(goal,remaining).includes(goal));
+    for (const remaining of [goal,5,0,-10]) {
+      const amounts = quickAmounts(goal,remaining);
+      assert.ok(amounts.includes(goal));
+      if (remaining > 0) assert.ok(amounts.includes(remaining));
+      assert.ok(amounts.every(n => n > 0));
+      assert.equal(new Set(amounts).size,amounts.length);
+    }
   }
   for (const goal of [2,7,13,50,101,1000]) {
     const amounts = quickAmounts(goal);
@@ -253,4 +261,15 @@ it("shows a newly added item's goal despite an older activity snapshot",()=>{
  // An existing item must keep its frozen goal even when settings change.
  data.logs[0].habit_snapshot={...snapshot,items:[{...item,goal:3}]};
  assert.ok(targetSummary(a,item,data,'2026-12-04',true).includes('0 / 3'));
+});
+
+it('uses custom increments without forcing 1 or automatic suggestions', async()=>{
+ const {parseQuickAmounts,quickAmounts}=await import('../src/tracking.js');
+ assert.deepEqual(parseQuickAmounts(' 7, 3, 5, 3 '),[3,5,7]);
+ assert.deepEqual(quickAmounts(108,108,[3,5,7]),[3,5,7,108]);
+ assert.deepEqual(quickAmounts(108,4,[3,5,7]),[3,4,5,7,108]);
+ assert.deepEqual(quickAmounts(108,0,[3,5,7]),[3,5,7,108]);
+ assert.deepEqual(quickAmounts(9,9,[3,5,7]),[3,5,7,9]);
+ assert.deepEqual(parseQuickAmounts(''),[]);
+ for(const input of ['0','-1','1,','abc','Infinity','1,2,3,4,5,6,7']) assert.throws(()=>parseQuickAmounts(input));
 });
