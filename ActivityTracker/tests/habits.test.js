@@ -231,3 +231,18 @@ it('keeps Started separate from completion and quantity totals',()=>{
  data.logs.push(log(a,days[0]));summary=habitSummary(data,a,[days[0]]);
  assert.equal(summary.achieved,1);assert.equal(summary.actual,30);
 });
+
+it('saves habit routine cues and shows them safely without requiring both',async()=>{
+ const a={...habit(),plan_when:'After dinner',plan_where:'Desk'};let saved;
+ activityForm(async row=>{saved=row;},a);
+ const form=document.querySelector('dialog form');
+ assert.equal(form.elements.plan_where.value,'Desk');
+ form.elements.plan_when.value='  After prayer  ';form.elements.plan_where.value='';
+ await submit(form);
+ assert.equal(saved.plan_when,'After prayer');assert.equal(saved.plan_where,'');assert.equal(saved.daily_goal,10);
+ const {habitPlan}=await import('../src/ui.js');
+ assert.equal(habitPlan({}),'');
+ assert.match(habitPlan(saved),/After prayer/);
+ assert.doesNotMatch(habitPlan(saved),/middot/);
+ assert.match(habitPlan({plan_when:'<script>'}),/&lt;script&gt;/);
+});

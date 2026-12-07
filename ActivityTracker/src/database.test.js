@@ -49,6 +49,7 @@ beforeAll(
     await db.exec(readFileSync(new URL("../supabase/migrations/202611020002_account_admins.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../supabase/migrations/202611120001_balances.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../supabase/migrations/202612020001_small_steps.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../supabase/migrations/202612070001_habit_plans.sql", import.meta.url), "utf8"));
     await asUser(alice);
     await db.exec("select public.initialize_journey();");
     water = (await db.query("select id from activities where seed_key='water'"))
@@ -386,4 +387,17 @@ it('records preparation without completing or funding a habit, and prevents dupl
  await assert.rejects(db.query("insert into activity_logs(user_id,activity_id,entry_type,values) values($1,$2,'used','{\"q\":1}')",[alice,a]),/balance/);
  await db.query("insert into activity_logs(user_id,activity_id,values) values($1,$2,'{\"q\":1}')",[alice,a]);
  await db.query('delete from activity_logs where id=$1',[started.id]);
+});
+
+it("saves optional routine cues with existing ownership protection", async () => {
+ await asUser(alice);
+ const row=(await db.query("update activities set plan_when='After dinner',plan_where='At my desk' where id=$1 returning *",[reading])).rows[0];
+ assert.equal(row.plan_when,'After dinner');
+ const item=(await db.query("insert into activity_items(user_id,activity_id,name,plan_when,plan_where) values($1,$2,'Plan test','At 9 pm','Bedroom') returning *",[alice,reading])).rows[0];
+ assert.equal(item.plan_where,'Bedroom');
+ await assert.rejects(db.query("update activity_items set plan_when=$1 where id=$2",['x'.repeat(201),item.id]));
+ await asUser(bob);
+ assert.equal((await db.query("update activities set plan_when='Changed' where id=$1 returning id",[reading])).rows.length,0);
+ await asUser(alice);
+ await db.query("delete from activity_items where id=$1",[item.id]);
 });

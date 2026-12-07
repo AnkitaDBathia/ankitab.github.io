@@ -256,3 +256,14 @@ describe("Native dialog interactions", () => {
     assert.equal(result.status, "Reading");
   });
 });
+
+it("edits and clears an item's routine cues without changing its goal", async () => {
+ let saved;
+ itemForm(activity, async row => { saved=row; }, {id:'b',name:'Book',goal:9,goal_period:'daily',plan_when:'After dinner',plan_where:'Desk'});
+ const form=document.querySelector('dialog form');
+ assert.equal(form.elements.plan_when.value,'After dinner');
+ form.elements.plan_when.value='  At 9 pm  ';
+ form.elements.plan_where.value='';
+ submit(form);await tick();
+ assert.equal(saved.plan_when,'At 9 pm');assert.equal(saved.plan_where,'');assert.equal(saved.goal,9);
+});

@@ -243,3 +243,9 @@ Before deploying the balance frontend, run `ActivityTracker/supabase/migrations/
 ### Optional small starting steps
 
 Run `ActivityTracker/supabase/migrations/202612020001_small_steps.sql` once after the balances migration, before deploying this frontend. Configure a Build habit's **Small starting step**, or edit an individual item to set its preparation step. **Did my small step** records Started once per local day, with Undo and a snapshot of the original wording. Mark done or normal quantity logging remains separate; starting never completes a daily goal or funds a balance. For measurable practice (one chant, page, or minute), use the existing quantity buttons rather than a preparation entry. History and Insights distinguish starting from completion. No new tables or daily forms are required.
+
+### Optional habit routine cues
+
+Before deploying the When / Where fields, run `ActivityTracker/supabase/migrations/202612070001_habit_plans.sql` once in Supabase SQL Editor (after earlier migrations). Existing habits start with blank cues.
+
+Use Configure activity, or Edit on an individual mantra/item, to set **When?** (a time or routine, such as After dinner) and **Where?**. Both are optional and can be cleared. The dashboard and activity details show a compact line. These are current planning cues, not notifications or changes to schedules, historical targets, or completion counts.

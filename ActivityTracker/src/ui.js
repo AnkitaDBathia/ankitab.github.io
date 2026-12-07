@@ -198,3 +198,16 @@ export function notify(message, undo) {
   }
   document.body.append(toast);
 }
+
+// Optional routine cues are current guidance, not goal or completion settings.
+export const habitPlanFields = (row) =>
+  input("When? (optional)", "plan_when", row?.plan_when, "text", 'maxlength="200" placeholder="e.g. After dinner or at 9 pm"') +
+  input("Where? (optional)", "plan_where", row?.plan_where, "text", 'maxlength="200" placeholder="e.g. At my bedside"');
+export const readHabitPlan = (form) => ({
+  plan_when: valueOf(form, "plan_when").trim(),
+  plan_where: valueOf(form, "plan_where").trim(),
+});
+export const habitPlan = (row) => {
+  const parts = [row?.plan_when, row?.plan_where].filter(value => value?.trim());
+  return parts.length ? `<small class="habit-plan">${parts.map(h).join(' &middot; ')}</small>` : '';
+};

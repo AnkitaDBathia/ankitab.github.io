@@ -1,3 +1,4 @@
+import { habitPlanFields, readHabitPlan } from "./ui.js";
 import { habitConfig } from "./habit-ui.js";
 import { moods, supportsMood, attachDictation } from "./journal.js";
 import { formatInTimeZone } from "date-fns-tz";
@@ -128,7 +129,7 @@ export function itemForm(activity, save, item) {
    ],
    item?.goal_period ?? "total",
  )}
-${input("Small starting step (optional preparation)", "small_step", item?.small_step, "text", 'maxlength="200" placeholder="e.g. Sit down quietly"')}${checkbox("Track available balance", "balance_enabled", item?.balance_enabled)}
+${input("Small starting step (optional preparation)", "small_step", item?.small_step, "text", 'maxlength="200" placeholder="e.g. Sit down quietly"')}${habitPlanFields(item)}${checkbox("Track available balance", "balance_enabled", item?.balance_enabled)}
  <button class="primary wide">Save item</button>`,
     async (form) =>
       save(
@@ -141,6 +142,7 @@ ${input("Small starting step (optional preparation)", "small_step", item?.small_
           goal: numberOrNull(valueOf(form, "goal")),
           goal_period: valueOf(form, "goal_period"),
           small_step: valueOf(form,"small_step").trim(),
+          ...readHabitPlan(form),
           balance_enabled: checked(form,"balance_enabled"),
         },
         item?.id,

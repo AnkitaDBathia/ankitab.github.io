@@ -11,7 +11,7 @@ import {
 import { guestMode as defaultGuestMode } from "./mode.js";
 import { formatInTimeZone } from "date-fns-tz";
 import { completed, localDay, moveDay, total } from "./lib.js";
-import { h, icon, button, input, select } from "./ui.js";
+import { habitPlan, h, icon, button, input, select } from "./ui.js";
 const empty =
   '<div class="empty"><h3>A fresh page in your journey</h3><p>No entries here yet. Every small step counts.</p></div>';
 const cardIcon = (a) =>
@@ -63,7 +63,7 @@ export function balancePanel(activity,item,data) {
 }
 
 export function targetSummary(activity, item, data, day, showLog = false) {
-  const bank=balancePanel(activity,item,data)+(item?smallStepAction(activity,item,data.logs.filter(l=>habitDay(l,data.settings.timezone)===day)):"" );
+  const bank=(item?habitPlan(item):'')+balancePanel(activity,item,data)+(item?smallStepAction(activity,item,data.logs.filter(l=>habitDay(l,data.settings.timezone)===day)):"" );
   const canLog=!activity.archived && !item?.archived;
   const unavailable=()=>`<div class="target-summary"><small>${h(item?.name??activity.name)}</small><small class="muted">Historical target unavailable</small>${bank}</div>`;
   if(Array.isArray(data.revisions)) {
@@ -97,7 +97,7 @@ function cardTargets(activity, data, day) {
   return (
     targetSummary(activity, null, data, day) +
     favouritesFirst(data.items)
-      .filter((i) => i.activity_id === activity.id && !i.archived && (i.goal || i.balance_enabled || i.small_step))
+      .filter((i) => i.activity_id === activity.id && !i.archived && (i.goal || i.balance_enabled || i.small_step || i.plan_when || i.plan_where))
       .map((i) => targetSummary(activity, i, data, day, true))
       .join("")
   );
@@ -110,7 +110,7 @@ function dashboard(data, state, active, daily) {
     const done = !!quickDoneValues(a), count = daily.filter(l=>l.activity_id===a.id&&l.entry_type!=="started").length;
     const metric = done ? (completed(daily,a.id)?'Done':daily.some(l=>l.activity_id===a.id&&l.entry_type==='started')?'Started':'Not yet') : `${a.quantity_field_id?total(daily,a.id):count} ${a.quantity_field_id?a.unit:'entries'}`;
     const targets = cardTargets(a,data,day);
-    const heading = `<div class="habit-row-heading">${cardIcon(a)}<div><a href="#activity/${h(a.id)}"><strong>${h(a.name)}</strong></a><small>${h(metric)}${!scheduled(configurationAt(data,a,day)??a,day)?' · Not scheduled':''}</small></div></div>`;
+    const heading = `<div class="habit-row-heading">${cardIcon(a)}<div><a href="#activity/${h(a.id)}"><strong>${h(a.name)}</strong></a><small>${h(metric)}${!scheduled(configurationAt(data,a,day)??a,day)?' · Not scheduled':''}</small>${habitPlan(a)}</div></div>`;
     const actions = activityAction(a,daily,'card-action',true);
     if (a.item_based && targets) return `<article class="habit-row item-habit"><div class="habit-row-top">${heading}${actions}</div>${panel(`items-${a.id}`,a.seed_key==='mantra'?'Mantras and quick add':'Items and targets',`${data.items.filter(i=>i.activity_id===a.id&&!i.archived&&i.goal).length} targets`, `<div class="item-target-grid">${targets}</div>`)}</article>`;
     return `<article class="habit-row"><div class="habit-row-top">${heading}${actions}</div>${targets}</article>`;
@@ -186,7 +186,7 @@ export function renderView(data, state, email, guestMode = defaultGuestMode) {
       .join("")}</section>`;
   if (detail) {
     const a = detail;
-    content = `<div class="detail-summary"><div class="panel stat"><small>SELECTED DAY</small><strong>${quickDoneValues(a) ? (completed(daily, a.id) ? "Done" : "Not yet") : a.quantity_field_id ? total(daily, a.id) : daily.filter((l) => l.activity_id === a.id && l.entry_type!=="started").length} <span>${quickDoneValues(a) ? "" : h(a.quantity_field_id ? a.unit : "entries")}</span></strong>${completed(daily, a.id) ? "✓ Completed" : ""}</div><div class="panel stat"><small>ALL TIME</small><strong>${a.quantity_field_id ? total(data.logs, a.id) : data.logs.filter((l) => l.activity_id === a.id && l.entry_type!=="started").length} <span>${h(a.quantity_field_id ? a.unit : "entries")}</span></strong></div></div>${targetSummary(a, null, data, day)}<div class="section-heading">${button("Configure activity", "configure", a.id)}${a.archived ? "<span>Archived</span>" : activityAction(a, daily, "primary")}</div>`;
+    content = `${habitPlan(a)}<div class="detail-summary"><div class="panel stat"><small>SELECTED DAY</small><strong>${quickDoneValues(a) ? (completed(daily, a.id) ? "Done" : "Not yet") : a.quantity_field_id ? total(daily, a.id) : daily.filter((l) => l.activity_id === a.id && l.entry_type!=="started").length} <span>${quickDoneValues(a) ? "" : h(a.quantity_field_id ? a.unit : "entries")}</span></strong>${completed(daily, a.id) ? "✓ Completed" : ""}</div><div class="panel stat"><small>ALL TIME</small><strong>${a.quantity_field_id ? total(data.logs, a.id) : data.logs.filter((l) => l.activity_id === a.id && l.entry_type!=="started").length} <span>${h(a.quantity_field_id ? a.unit : "entries")}</span></strong></div></div>${targetSummary(a, null, data, day)}<div class="section-heading">${button("Configure activity", "configure", a.id)}${a.archived ? "<span>Archived</span>" : activityAction(a, daily, "primary")}</div>`;
     if(typeOf(a)!=="build") content = `${boundaryCard(a,data,day)}${button("Configure habit","configure",a.id)}`;
     if (a.item_based)
       content += `<div class="section-heading"><h2>${a.seed_key === "reading" ? "Your bookshelf" : a.seed_key === "mantra" ? "Your mantras" : "Your items"}</h2>${button("＋ Add item", "add-item", a.id)}</div><section class="panel">${
