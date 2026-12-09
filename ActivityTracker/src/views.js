@@ -65,7 +65,7 @@ export function balancePanel(activity,item,data) {
 export function targetSummary(activity, item, data, day, showLog = false) {
   const bank=(item?habitPlan(item):'')+balancePanel(activity,item,data)+(item?smallStepAction(activity,item,data.logs.filter(l=>habitDay(l,data.settings.timezone)===day)):"" );
   const canLog=!activity.archived && !item?.archived;
-  const unavailable=()=>`<div class="target-summary"><small>${h(item?.name??activity.name)}</small><small class="muted">Historical target unavailable</small>${bank}</div>`;
+  const unavailable=()=>`<div class="target-summary" data-view-key="target-${h(item?.id ?? activity.id)}"><small>${h(item?.name??activity.name)}</small><small class="muted">Historical target unavailable</small>${bank}</div>`;
   if(Array.isArray(data.revisions)) {
     const cfg=dayConfiguration(data,activity,day);
     if(!cfg) return item||activity.daily_goal||bank?unavailable():'';
@@ -90,8 +90,8 @@ export function targetSummary(activity, item, data, day, showLog = false) {
     day,
     data.settings.timezone,
   );
-  if (!progress) return bank ? `<div class="target-summary"><small>${h(item?.name??activity.name)}</small>${bank}</div>` : "";
-  return `<div class="target-summary"><small>${showLog && item && activity.seed_key === "mantra" ? favouriteButton(item) : ""}${item ? `${h(item.name)} - ` : ""}${progress.daily ? "Daily" : "Overall"} target: ${progress.value.toLocaleString()} / ${progress.goal.toLocaleString()} ${h(activity.quantity_field_id ? activity.unit : "entries")}</small><div class="target-action"><strong>${h(progress.text)}</strong>${showLog && item && !item.archived && !activity.archived ? `<div class="quick-amounts">${quickAmounts(progress.goal, progress.remaining, item.quick_amounts).map(amount => `<button type="button" class="target-log" data-action="increment-item" data-id="${h(item.id)}" data-amount="${amount}" aria-label="Add ${amount} to ${h(item.name)}">+${amount}${amount === progress.remaining ? " to finish" : ""}</button>`).join("")}</div>` : ""}</div><progress aria-label="${h(item?.name ?? activity.name)} target" max="${progress.goal}" value="${Math.max(0, Math.min(progress.goal, progress.value))}"></progress>${bank}</div>`;
+  if (!progress) return bank ? `<div class="target-summary" data-view-key="target-${h(item?.id ?? activity.id)}"><small>${h(item?.name??activity.name)}</small>${bank}</div>` : "";
+  return `<div class="target-summary" data-view-key="target-${h(item?.id ?? activity.id)}"><small>${showLog && item && activity.seed_key === "mantra" ? favouriteButton(item) : ""}${item ? `${h(item.name)} - ` : ""}${progress.daily ? "Daily" : "Overall"} target: ${progress.value.toLocaleString()} / ${progress.goal.toLocaleString()} ${h(activity.quantity_field_id ? activity.unit : "entries")}</small><div class="target-action"><strong>${h(progress.text)}</strong>${showLog && item && !item.archived && !activity.archived ? `<div class="quick-amounts">${quickAmounts(progress.goal, progress.remaining, item.quick_amounts).map(amount => `<button type="button" class="target-log" data-action="increment-item" data-id="${h(item.id)}" data-amount="${amount}" aria-label="Add ${amount} to ${h(item.name)}">+${amount}${amount === progress.remaining ? " to finish" : ""}</button>`).join("")}</div>` : ""}</div><progress aria-label="${h(item?.name ?? activity.name)} target" max="${progress.goal}" value="${Math.max(0, Math.min(progress.goal, progress.value))}"></progress>${bank}</div>`;
 }
 function cardTargets(activity, data, day) {
   return (
@@ -112,8 +112,8 @@ function dashboard(data, state, active, daily) {
     const targets = cardTargets(a,data,day);
     const heading = `<div class="habit-row-heading">${cardIcon(a)}<div><a href="#activity/${h(a.id)}"><strong>${h(a.name)}</strong></a><small>${h(metric)}${!scheduled(configurationAt(data,a,day)??a,day)?' · Not scheduled':''}</small>${habitPlan(a)}</div></div>`;
     const actions = activityAction(a,daily,'card-action',true);
-    if (a.item_based && targets) return `<article class="habit-row item-habit"><div class="habit-row-top">${heading}${actions}</div>${panel(`items-${a.id}`,a.seed_key==='mantra'?'Mantras and quick add':'Items and targets',`${data.items.filter(i=>i.activity_id===a.id&&!i.archived&&i.goal).length} targets`, `<div class="item-target-grid">${targets}</div>`)}</article>`;
-    return `<article class="habit-row"><div class="habit-row-top">${heading}${actions}</div>${targets}</article>`;
+    if (a.item_based && targets) return `<article class="habit-row item-habit" data-view-key="habit-${h(a.id)}"><div class="habit-row-top">${heading}${actions}</div>${panel(`items-${a.id}`,a.seed_key==='mantra'?'Mantras and quick add':'Items and targets',`${data.items.filter(i=>i.activity_id===a.id&&!i.archived&&i.goal).length} targets`, `<div class="item-target-grid">${targets}</div>`)}</article>`;
+    return `<article class="habit-row" data-view-key="habit-${h(a.id)}"><div class="habit-row-top">${heading}${actions}</div>${targets}</article>`;
   };
   const labels={build:'Build · Positive habits',maintain:'Maintain · Healthy boundaries',replace:'Replace · Healthier choices'};
   const sections=Object.entries(labels).filter(([type])=>active.some(a=>typeOf(a)===type));

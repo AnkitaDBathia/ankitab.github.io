@@ -279,3 +279,30 @@ it("saves and clears custom item quick-add amounts", async () => {
  form=document.querySelector('dialog form');form.elements.quick_amounts.value='';submit(form);await tick();
  assert.deepEqual(saved.quick_amounts,[]);
 });
+
+it("updates counters in place without replacing unaffected nodes or scrolling", async () => {
+ const {updateView}=await import('../src/ui.js');
+ const root=document.createElement('div');document.body.append(root);
+ const markup=(count,extra='')=>`<main><details data-panel="build" open><summary>Build</summary><article data-view-key="a"><strong>${count}</strong><button data-action="increment-item" data-id="a" data-amount="3">+3</button>${extra}</article><article data-view-key="b">Unchanged</article></details></main>`;
+ updateView(root,markup(4));
+ const main=root.querySelector('main'),panel=root.querySelector('details'),button=root.querySelector('button'),other=root.querySelector('[data-view-key="b"]');
+ panel.open=false;button.focus();
+ window.scrollTo=()=>{throw new Error('Must not restore scroll');};
+ updateView(root,markup(7,'<small>2 to go</small>'),true);
+ assert.equal(root.querySelector('main'),main);assert.equal(root.querySelector('details'),panel);
+ assert.equal(root.querySelector('button'),button);assert.equal(document.activeElement,button);
+ assert.equal(root.querySelector('[data-view-key="b"]'),other);assert.equal(panel.open,false);
+ assert.equal(root.querySelector('strong').textContent,'7');assert.equal(root.querySelector('small').textContent,'2 to go');
+ updateView(root,markup(9),true);assert.equal(root.querySelector('small'),null);
+ updateView(root,'<main>Different page</main>',false);assert.notEqual(root.querySelector('main'),main);
+});
+it("keeps keyed cards and details when reordering and updates completion controls", async()=>{
+ const {updateView}=await import('../src/ui.js');
+ const root=document.createElement('div');document.body.append(root);
+ updateView(root,'<article data-view-key="a"><details><summary>More</summary>History</details><button data-action="mark-done" data-id="a">Mark done</button></article><article data-view-key="b">B</article>');
+ const a=root.firstChild,b=root.lastChild,details=root.querySelector('details'),button=root.querySelector('button');details.open=true;
+ updateView(root,'<article data-view-key="b">B</article><article data-view-key="a"><details><summary>More</summary>History updated</details><button data-action="mark-done" data-id="a" disabled>Done</button></article>',true);
+ assert.equal(root.firstChild,b);assert.equal(root.lastChild,a);assert.equal(details.open,true);
+ assert.equal(root.querySelector('button'),button);assert.equal(button.disabled,true);assert.equal(button.textContent,'Done');
+ updateView(root,'<article data-view-key="b">B</article>',true);assert.equal(root.children.length,1);assert.equal(root.firstChild,b);
+});

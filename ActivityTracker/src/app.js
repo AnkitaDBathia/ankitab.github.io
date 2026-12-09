@@ -16,7 +16,7 @@ import { deleteLog, loadJourney, saveRow } from "./data.js";
 import { completed, onDay, localDay, moveDay, defaultValues, validateFields } from "./lib.js";
 import { activityForm, entryForm, itemForm } from "./forms.js";
 import { authView, renderView } from "./views.js";
-import { notify, sheet, valueOf, input, h } from "./ui.js";
+import { updateView, notify, sheet, valueOf, input, h } from "./ui.js";
 import { createResumeSync } from "./sync.js";
 
 const root = document.getElementById("root");
@@ -90,6 +90,7 @@ function appearance() {
 }
 media.addEventListener("change", appearance);
 let lastVisualPage;
+let renderVersion = 0;
 let scrollFrame=0;
 function updatePracticeArt() {
   scrollFrame=0;
@@ -110,14 +111,17 @@ root.addEventListener('click',event=>{
   if(panel) { panel.open=true; panel.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'}); }
 });
 function render() {
+  renderVersion++;
   appearance();
-  root.innerHTML =
+  const visualPage=session && authMode !== 'recovery'?`${session.user.id}:${state.page}`:'auth';
+  updateView(root,
     !session || authMode === "recovery"
       ? authView(authMode)
       : data
         ? renderView(data, state, session.user.email ?? "")
-        : '<div class="loading" role="status">Opening your journey…</div>';
-  const visualPage=session?state.page:'auth';
+        : '<div class="loading" role="status">Opening your journey…</div>',
+    lastVisualPage === visualPage,
+  );
   if(lastVisualPage!==visualPage) root.querySelector('main')?.classList.add('page-arrive');
   lastVisualPage=visualPage;
   updatePracticeArt();
@@ -256,6 +260,7 @@ root.addEventListener("click", async (e) => {
   const key = action + id;
   if (pending.has(key)) return;
   pending.add(key);
+  const beforeRender = renderVersion;
   target.disabled = true;
   const originalLabel = target.textContent;
   if (["mark-done", "water", "undo-log", "increment-item", "habit-outcome", "small-step"].includes(action))
@@ -415,8 +420,10 @@ root.addEventListener("click", async (e) => {
     );
   } finally {
     pending.delete(key);
-    target.disabled = false;
-    target.textContent = originalLabel;
+    if (renderVersion === beforeRender) {
+      target.disabled = false;
+      target.textContent = originalLabel;
+    }
   }
 });
 root.addEventListener("change", (e) => {

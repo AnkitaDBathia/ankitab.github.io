@@ -127,7 +127,7 @@ export function sheet(title, content, onSave) {
     if (busy) return;
     dialog.close();
     dialog.remove();
-    if (previous?.isConnected) previous.focus();
+    if (previous?.isConnected) previous.focus({ preventScroll: true });
   };
   dialog.querySelector("[data-close]").onclick = close;
   dialog.addEventListener("cancel", (e) => {
@@ -211,3 +211,54 @@ export const habitPlan = (row) => {
   const parts = [row?.plan_when, row?.plan_where].filter(value => value?.trim());
   return parts.length ? `<small class="habit-plan">${parts.map(h).join(' &middot; ')}</small>` : '';
 };
+
+// Reconcile existing nodes on same-page updates. No scroll reset or restoration.
+const viewKey = node => {
+  if (node.nodeType !== 1) return null;
+  const d = node.dataset;
+  return node.id || d.viewKey || (d.panel ? `panel:${d.panel}` : null) ||
+    (d.action ? `action:${d.action}:${d.id ?? ''}:${d.amount ?? ''}:${d.outcome ?? ''}` : null) ||
+    (node.name ? `${node.tagName}:${node.name}` : null);
+};
+function patchChildren(parent, next) {
+  let cursor = parent.firstChild;
+  for (const desired of [...next.childNodes]) {
+    const key = viewKey(desired);
+    let current = cursor;
+    if (key && viewKey(current ?? {}) !== key)
+      current = [...parent.childNodes].find(node => viewKey(node) === key);
+    if (!current || current.nodeType !== desired.nodeType ||
+        current.nodeName !== desired.nodeName || viewKey(current) !== key) {
+      parent.insertBefore(desired.cloneNode(true), cursor);
+      continue;
+    }
+    if (current !== cursor) parent.insertBefore(current, cursor);
+    patchNode(current, desired);
+    cursor = current.nextSibling;
+  }
+  while (cursor) { const nextNode = cursor.nextSibling; cursor.remove(); cursor = nextNode; }
+}
+function patchNode(current, desired) {
+  if (current.nodeType !== 1) {
+    if (current.nodeValue !== desired.nodeValue) current.nodeValue = desired.nodeValue;
+    return;
+  }
+  // Expanded details belong to the user, including balance history and More menus.
+  const keepOpen = current.tagName === 'DETAILS';
+  for (const attr of [...current.attributes])
+    if (!(keepOpen && attr.name === 'open') && !desired.hasAttribute(attr.name)) current.removeAttribute(attr.name);
+  for (const attr of desired.attributes)
+    if (!(keepOpen && attr.name === 'open') && current.getAttribute(attr.name) !== attr.value) current.setAttribute(attr.name, attr.value);
+  patchChildren(current, desired);
+  if (current.tagName === 'INPUT') {
+    if (current.type === 'checkbox' || current.type === 'radio') current.checked = desired.checked;
+    else if (current !== current.ownerDocument.activeElement && current.value !== desired.value) current.value = desired.value;
+  }
+  if (current.tagName === 'SELECT' && current.value !== desired.value) current.value = desired.value;
+}
+export function updateView(root, markup, samePage = false) {
+  const template = root.ownerDocument.createElement('template');
+  template.innerHTML = markup;
+  if (samePage) patchChildren(root, template.content);
+  else root.replaceChildren(template.content);
+}
