@@ -66,15 +66,3 @@ export async function deleteLog(id) {
   const { error } = await db().from("activity_logs").delete().eq("id", id);
   if (error) throw error;
 }
-
-export async function askHabitCoach(body) {
-  if(guestMode) throw new Error('Sign in to use guided setup. Manual setup is still available.');
-  const {data,error}=await db().functions.invoke('habit-coach',{body});
-  if(error) {
-    let message='Could not reach guided setup. Please try again or use manual setup.';
-    try {const response=await error.context?.json();if(response?.error)message=response.error;} catch { /* Network or gateway error. */ }
-    throw new Error(message);
-  }
-  if(data?.error) throw new Error(data.error);
-  return data;
-}

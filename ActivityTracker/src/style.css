@@ -1604,11 +1604,15 @@ main, main.dashboard-main { max-width:none; padding-inline:clamp(16px,2vw,40px);
 .habit-plan { display: block; color: var(--muted); font-size: 0.75rem; line-height: 1.4; overflow-wrap: anywhere; margin: 3px 0; }
 
 .coach-sheet { width:min(620px,calc(100vw - 24px)); }
-.coach-messages { max-height:34vh; overflow:auto; padding:4px; }
-.coach-message { padding:10px 12px; border-radius:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
-.coach-assistant { background:var(--bg); border:1px solid var(--border); margin-right:18px; }
-.coach-user { background:var(--surface); border:1px solid var(--border); margin-left:18px; }
-.coach-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
-.coach-sheet textarea { min-height:70px; }
-
-.coach-message > small { display:block; color:var(--muted); margin-bottom:3px; font-size:11px; }
+ .coach-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.coach-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.coach-options button { text-align:left; white-space:normal; height:auto; min-height:44px; }
+.coach-plan { padding:12px; border:1px solid var(--border); border-radius:12px; }
+.coach-plan dl { display:grid; grid-template-columns:110px 1fr; gap:6px 12px; margin-bottom:0; }
+.coach-plan dt { color:var(--muted); }
+.coach-plan dd { margin:0; overflow-wrap:anywhere; }
+.coach-unresolved { padding:10px; border-left:3px solid var(--muted); }
+.coach-history button { display:block; width:100%; text-align:left; white-space:normal; margin:6px 0; }
+.coach-history span,.coach-history strong { display:block; }
+.coach-history span { font-size:12px; color:var(--muted); }
+@media(max-width:520px){ .coach-options { grid-template-columns:1fr; } .coach-plan dl { grid-template-columns:1fr; gap:3px; } .coach-plan dd { margin-bottom:8px; } }

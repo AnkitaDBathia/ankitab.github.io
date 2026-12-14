@@ -1,32 +1,14 @@
-// Shared contract: model output never becomes a database row without validation.
-const text = (maxLength) => ({type:'string', maxLength});
-export const planSchema = {
-  type:'object', additionalProperties:false,
-  properties:{
-    name:text(100), habit_type:{type:'string',enum:['build','maintain','replace']},
-    tracking:{type:'string',enum:['done','quantity']}, unit:text(40),
-    daily_goal:{type:['number','null'],exclusiveMinimum:0,maximum:1000000},
-    description:text(2000), small_step:text(200), plan_when:text(200), plan_where:text(200),
-    applicable_days:{type:'array',items:{type:'integer',minimum:0,maximum:6},minItems:1,maxItems:7},
-    boundary:text(2000), unwanted_behavior:text(2000), replacement:text(2000),
-  },
-};
-planSchema.required=Object.keys(planSchema.properties);
-export const coachSchema={type:'object',additionalProperties:false,properties:{
-  message:{type:'string',minLength:1,maxLength:2500},
-  plan:{anyOf:[planSchema,{type:'null'}]},
-},required:['message','plan']};
+// Validates the local guide's proposal before mapping it into existing habit fields.
+const limits={name:100,habit_type:20,tracking:20,unit:40,description:2000,small_step:200,plan_when:200,plan_where:200,boundary:2000,unwanted_behavior:2000,replacement:2000};
 export function validatePlan(input) {
   if(!input || typeof input!=='object') throw new Error('Please review the suggested plan.');
   const p={};
-  for(const [key,schema] of Object.entries(planSchema.properties)) {
+  for(const [key,maxLength] of Object.entries(limits)) {
     const value=input[key];
-    if(schema.type==='string') {
-      if(typeof value!=='string' || value.length>(schema.maxLength??100)) throw new Error(`Check ${key.replaceAll('_',' ')}.`);
-      p[key]=value.trim();
-      if(schema.enum && !schema.enum.includes(p[key])) throw new Error('Choose a supported habit and tracking type.');
-    }
+    if(typeof value!=='string'||value.length>maxLength) throw new Error(`Check ${key.replaceAll('_',' ')}.`);
+    p[key]=value.trim();
   }
+  if(!['build','maintain','replace'].includes(p.habit_type)||!['done','quantity'].includes(p.tracking)) throw new Error('Choose a supported habit and tracking type.');
   if(!p.name) throw new Error('Enter a habit name.');
   if(!Array.isArray(input.applicable_days) || !input.applicable_days.length || input.applicable_days.length>7 || input.applicable_days.some(d=>!Number.isInteger(d)||d<0||d>6)) throw new Error('Choose at least one applicable day.');
   p.applicable_days=[...new Set(input.applicable_days)];
@@ -48,8 +30,4 @@ export function planToActivity(input,id) {
     fields:p.habit_type==='build'?[field]:[],quantity_field_id:quantity?'quantity':null,
     unit:quantity?p.unit:'',daily_goal:p.daily_goal,presets:quantity?[1]:[],
     item_based:false,balance_enabled:false,icon:'sparkles',position:5,archived:false,show_on_dashboard:true,category:''};
-}
-export function validateCoachReply(value) {
-  if(!value || typeof value.message!=='string' || !value.message.trim() || value.message.length>2500) throw new Error('The coach response could not be read. Please try again.');
-  return {message:value.message.trim(),plan:value.plan===null?null:validatePlan(value.plan)};
 }

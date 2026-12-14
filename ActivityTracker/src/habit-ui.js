@@ -4,7 +4,7 @@ import { automaticOccurrence } from './tracking.js';
 import { validateFields } from './lib.js';
 
 export function habitConfig(save,activity,buildEditor) {
-  const {form,close}=sheet(activity?'Edit habit':'Create habit',`
+  const {form,close}=sheet(activity?.id?'Edit habit':'Create habit',`
     ${input('Habit name','name',activity?.name,'text','required maxlength="100"')}
     ${select('Habit type','habit_type',[['build','Build — develop a positive habit'],['maintain','Maintain — keep a boundary'],['replace','Replace — choose a healthier response']],typeOf(activity))}
     <div data-maintain>${textarea('Boundary or rule','boundary',activity?.boundary)}</div>

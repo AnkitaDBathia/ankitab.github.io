@@ -13,7 +13,7 @@ import {
   quickQuantityValues,
 } from "./tracking.js";
 import { GUEST_ID } from "./guest.js";
-import { askHabitCoach, deleteLog, loadJourney, saveRow } from "./data.js";
+import { deleteLog, loadJourney, saveRow } from "./data.js";
 import { completed, onDay, localDay, moveDay, defaultValues, validateFields } from "./lib.js";
 import { activityForm, entryForm, itemForm } from "./forms.js";
 import { authView, renderView } from "./views.js";
@@ -349,7 +349,7 @@ root.addEventListener("click", async (e) => {
       render();
     }
     if (action === "create-activity")
-      newHabitFlow({save:row=>mutate("activities",row),manual:save=>activityForm(save),ask:askHabitCoach,available:!guestMode});
+      newHabitFlow({save:row=>mutate("activities",row),manual:(save,draft)=>activityForm(save,draft)});
     if (action === "configure") activityForm((row,id)=>mutate("activities",row,id),activity);
     if (action === "entry") openEntry(activity);
     if (action === "balance-add" || action === "balance-use") {

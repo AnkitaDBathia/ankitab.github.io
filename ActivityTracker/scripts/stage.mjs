@@ -9,6 +9,7 @@ for (const file of [
   "app.js",
   "coach.js",
   "coach-plan.js",
+  "coach-rules.js",
   "accounts.js",
   "habits.js",
   "habit-ui.js",
