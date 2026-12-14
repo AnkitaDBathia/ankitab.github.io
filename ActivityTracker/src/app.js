@@ -1,3 +1,4 @@
+import { newHabitFlow } from "./coach.js";
 import { typeOf, habitDay, dayConfiguration, weekStart } from "./habits.js";
 import { outcomeForm, reflectionForm } from "./habit-ui.js";
 import { signIn } from "./login.js";
@@ -12,7 +13,7 @@ import {
   quickQuantityValues,
 } from "./tracking.js";
 import { GUEST_ID } from "./guest.js";
-import { deleteLog, loadJourney, saveRow } from "./data.js";
+import { askHabitCoach, deleteLog, loadJourney, saveRow } from "./data.js";
 import { completed, onDay, localDay, moveDay, defaultValues, validateFields } from "./lib.js";
 import { activityForm, entryForm, itemForm } from "./forms.js";
 import { authView, renderView } from "./views.js";
@@ -175,7 +176,7 @@ async function mutate(table, row, id) {
           : table === "weekly_reflections" ? "reflections" : "logs";
     data[key] = id
       ? data[key].map((r) => (r.id === id ? saved : r))
-      : [...data[key], saved];
+      : [...data[key].filter(r=>r.id!==saved.id), saved];
   }
   if (["activities", "activity_items"].includes(table)) await refresh();
   render();
@@ -347,8 +348,9 @@ root.addEventListener("click", async (e) => {
           : moveDay(state.day, action === "previous-day" ? -1 : 1);
       render();
     }
-    if (action === "create-activity" || action === "configure")
-      activityForm((row, id) => mutate("activities", row, id), activity);
+    if (action === "create-activity")
+      newHabitFlow({save:row=>mutate("activities",row),manual:save=>activityForm(save),ask:askHabitCoach,available:!guestMode});
+    if (action === "configure") activityForm((row,id)=>mutate("activities",row,id),activity);
     if (action === "entry") openEntry(activity);
     if (action === "balance-add" || action === "balance-use") {
       const parent=item?data.activities.find(a=>a.id===item.activity_id):activity;

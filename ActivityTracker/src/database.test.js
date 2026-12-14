@@ -51,6 +51,7 @@ beforeAll(
     await db.exec(readFileSync(new URL("../supabase/migrations/202612020001_small_steps.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../supabase/migrations/202612070001_habit_plans.sql", import.meta.url), "utf8"));
     await db.exec(readFileSync(new URL("../supabase/migrations/202612070002_quick_amounts.sql", import.meta.url), "utf8"));
+    await db.exec(readFileSync(new URL("../supabase/migrations/202612140001_habit_coach.sql", import.meta.url), "utf8"));
     await asUser(alice);
     await db.exec("select public.initialize_journey();");
     water = (await db.query("select id from activities where seed_key='water'"))
@@ -410,4 +411,18 @@ it('persists custom quick amounts and rejects invalid stored presets',async()=>{
    await assert.rejects(db.query(`update activity_items set quick_amounts=${values} where id=$1`,[item.id]));
  await db.query("update activity_items set quick_amounts='{}' where id=$1",[item.id]);
  await db.query('delete from activity_items where id=$1',[item.id]);
+});
+
+it('limits guided setup per verified user and keeps counters private',async()=>{
+ await asUser(alice);
+ await assert.rejects(db.query('select public.allow_habit_coach($1)',[alice]));
+ await db.exec('reset role; set role service_role;');
+ for(let i=0;i<40;i++) assert.equal((await db.query('select public.allow_habit_coach($1) as allowed',[alice])).rows[0].allowed,true);
+ assert.equal((await db.query('select public.allow_habit_coach($1) as allowed',[alice])).rows[0].allowed,false);
+ assert.equal((await db.query('select public.allow_habit_coach($1) as allowed',[bob])).rows[0].allowed,true);
+ await db.exec('reset role;');
+ await db.query("update username_login_attempts set started_at=now()-interval '61 minutes' where key=$1",['habit-coach:'+alice]);
+ await db.exec('set role service_role;');
+ assert.equal((await db.query('select public.allow_habit_coach($1) as allowed',[alice])).rows[0].allowed,true);
+ await asUser(alice);
 });

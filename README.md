@@ -253,3 +253,92 @@ Use Configure activity, or Edit on an individual mantra/item, to set **When?** (
 ### Custom item quick-add amounts
 
 Run `ActivityTracker/supabase/migrations/202612070002_quick_amounts.sql` once before deploying this frontend. Edit a mantra/item and set **Quick-add amounts**, e.g. `3, 5, 7` for a longer chant. Up to six positive amounts are allowed; duplicates are removed. Leave blank to restore automatic suggestions. Goal cards also retain the full-target and remaining-to-finish shortcuts, and allow logging beyond the goal.
+
+## Atomic Habits course notes - Lessons 1 to 6
+
+Consolidated at the user's request on 2026-12-11. These are summaries of the lessons shared by the user and our application discussions, not full chapter copies. Consult this section when the user asks for future suggestions. Deferred ideas are not implementation requests. Implementation status below describes repository features, not verified live deployment.
+
+### Lesson 1 - How to Choose a Habit that Sticks
+
+Choose a habit that supports the person you want to become. Repeated actions provide evidence for that identity; focus on the person as well as the outcome.
+
+- Discussed: optional identity / My why, reusable across related habits. For example, caring for wellbeing could connect yoga and meditation; nurturing spiritual practice could connect several mantras.
+- Status: proposed, not implemented; deferred while we prioritised practical starting steps and routine cues.
+- Future consideration: make the reason accessible without repetitive prompts or another daily task. The user often ignores passive prompts.
+
+### Lesson 2 - The Two-Minute Rule for Building Lasting Habits
+
+Reduce a new habit to an easy starting action. Establish showing up before expanding the practice; a small start should make the next action easier.
+
+- Implemented: optional small starting steps for Build habits and individual items, with a one-tap Started record and Undo.
+- Preparation stays separate from completed practice and goals. Started does not add chants, pages, minutes, or bank credit. Actual small quantities use normal logging.
+- Apply this generally to meditation, journaling, reading, mantras, yoga, and other habits, not only yoga.
+
+### Lesson 3 - How to Fit New Habits in Your Life
+
+Choose a specific time or existing routine and a location for the action: I will do this behaviour at this time in this place. Pick an opportunity that realistically fits daily life.
+
+- Implemented: optional When and Where fields on habits and individual items, shown as a compact line.
+- When accepts a routine such as After dinner or a time such as 9 pm; Where can be At my bedside.
+- These are planning cues, not scheduled notifications, and require no extra daily recording.
+
+### Lesson 4 - How to Design Your Environment for Success
+
+Make the cue visible in the physical environment so remembering does not depend on opening the tracker.
+
+- Examples discussed: keep yoga clothes and bag ready, leave a meditation seat visible, place the mala/counter by the prayer seat, and leave a journal with a pen where it will be used.
+- Suggested first action: try one physical environment change for a frequently forgotten habit.
+- Deferred option: a Prepare my space note alongside the habit plan, only if useful in practice. Not implemented; avoid adding a daily checkbox or counter for it.
+
+### Lesson 5 - How to Make Good Habits Automatic
+
+Reduce friction: make the action convenient, remove setup steps and distractions, and fit the habit into the existing routine. Lesson 4 makes the cue noticeable; Lesson 5 makes acting on it easier.
+
+- Existing supporting features: direct logging, custom quick-add amounts, small starting steps, When/Where cues, and in-place updates to the visible page.
+- Deferred idea: optional Open practice shortcut per habit or mantra, configured once to open meditation audio, mantra text, a yoga session, or reading material.
+- Opening a resource must never automatically mark a habit completed.
+- User explicitly asked to keep this for future suggestions, not implement now. Before recommending it again, consider whether they use digital practice material.
+
+### Lesson 6 - Prime Your Environment to Make Future Habits Easy
+
+Added from the user's shared lesson on 2026-12-14. Prepare the space and materials beforehand so the next practice can begin immediately. Building one habit often involves several supporting routines; focus on one habit rather than trying to establish many at once. Preparation can be the obstacle even when the main action is simple.
+
+- Distinction: Lesson 4 makes cues visible; Lesson 5 reduces effort in the moment; Lesson 6 prepares for the next occasion in advance.
+- Practical examples for My Journey users: leave the meditation seat ready, return the mala to the prayer seat after chanting, leave a journal and pen ready for the next entry, or prepare yoga clothes before the next scheduled class.
+- Week 2 takeaway: combine a small starting action and a realistic When/Where plan with visible cues, reduced friction, and a prepared environment.
+- Future consideration only: incorporate preparation into the previously deferred Prepare my space idea if useful, rather than adding another required daily task. Preparation must remain separate from completed practice.
+- The supplied lesson describes Atoms Focus Mode with a timer, optional automatic habit logging, and music. This is a reference from the lesson, not a verified current product assessment or a request to copy it. No Focus Mode implementation is authorised; any future proposal should distinguish time elapsed from actual habit completion.
+
+### Guidance for future suggestions
+
+Keep the app compact and usable on the go, with minimal inputs. Help users start and return to habits rather than adding more retrospective numbers or guilt. Account for the user's busy routine and exhaustion. Apply ideas logically across different habit types. Do not turn every course lesson into a feature; prefer a practical real-world change when that helps more. Add future lessons to this same section when shared and requested.
+
+## Guided new-habit creation
+
+Choose **+ Habit -> Help me practise this habit** for an adaptive conversation, or **Set up myself** for the existing editor. Guided setup is only part of creating a new habit, not an ongoing coach inside existing habits. It explores the user's chosen practice, obstacles, routine and energy, using the six course lessons as guidance. It can ask follow-ups, reflect understanding, revise an approach, and propose one manageable habit. **Suggest a plan now** is available at any point; if the intended behaviour is still unknown, the coach should clarify it first.
+
+**Review suggested habit** opens editable settings: Build / Maintain / Replace, done or quantity tracking for Build, optional target and preparation step, When / Where and applicable days. **Keep discussing** returns to the conversation. Only **Create habit** writes to the existing activities table. The model cannot write data or invoke tools. Suggestions are validated on the server and again before mapping to a restricted activity row. No automatic completion, reminders, focus timers, multiple-item creation, or persistent coaching memory are implied. Separate mantra items can still be added with the existing item editor after creation.
+
+### Activate guided setup
+
+1. Run `ActivityTracker/supabase/migrations/202612140001_habit_coach.sql` once in Supabase SQL Editor, after the earlier migrations. This reuses the private username request-counter table, with a separate per-user namespace and a limit of 40 coaching requests per hour. It creates no conversation table.
+2. In **Supabase -> Edge Functions -> Secrets**, add `OPENAI_API_KEY` with an OpenAI project API key, and `HABIT_COACH_MODEL` with an available Responses API model supporting Structured Outputs (for example `gpt-6.2-sol`, subject to your project access). Set an appropriate usage budget in your OpenAI project. API calls incur usage charges. Do not put the key in `config.js`, frontend code, git, or chat.
+3. From the repository terminal, deploy:
+
+   ```powershell
+   cd D:\Ankita\ankitab.github.io\ActivityTracker
+   npx supabase login
+   npx supabase functions deploy habit-coach --project-ref lsksomxjzfnwqbcabuvx --no-verify-jwt
+   ```
+
+   Deploy from the repository rather than pasting only `index.ts` into the dashboard: the function imports its handler and the shared `src/coach-plan.js` validation contract. Gateway JWT verification is disabled because the handler explicitly verifies the bearer token using Supabase Auth before any AI request. Never remove that handler verification. Existing Supabase server secrets supply its Auth client.
+4. Push the frontend changes for GitHub Pages. The staging script includes `coach.js` and `coach-plan.js`, but never copies function handlers or API secrets.
+5. Sign in, open **+ Habit**, and try guided setup. Check that a correction changes the follow-up, manual setup remains available, and no habit appears until you approve the review. Confirm the saved target, days and When/Where match the review. Guest users can still use manual creation.
+
+### Conversation handling and validation
+
+Conversations exist only in the open dialog's memory. Closing it, refreshing the page or signing out discards them; only the approved habit settings are saved. The UI discloses that replies go to OpenAI. Requests use `store:false`; this disables Responses application-state storage, not all provider-side retention policies. The app does not log transcript content. No existing activity history, email, or username is sent to the model. Failed replies remain in the input for retry; malformed/incomplete/refused AI responses cannot create a habit. Requests have bounded input/output, a 30-second upstream timeout, and server-side rate limiting. Creation retries reuse one UUID and recover an already-created row rather than creating a second habit.
+
+Automated tests cover authentication, rate limiting, schema/business validation, manual fallback, early proposals, corrections, review-before-save, escaped model output, failed replies, closing during a pending request, and creation retry IDs. Live model behaviour still needs verification after the secrets and function are deployed; mocked tests do not establish conversation quality. A desktop dialog layout was checked in headless Edge using simulated replies and no account data.
+
+API references: [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) and [GPT-6.2 Sol model capabilities](https://developers.openai.com/api/docs/models/gpt-6.2-sol).
