@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from 'node:fs';
 import { Window } from "happy-dom";
 import { sheet } from "../src/ui.js";
 import {
@@ -17,6 +18,22 @@ afterEach(async () => {
   await window.happyDOM.close();
 });
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+it('scrolls only for section navigation, never for quick-add taps inside the active section', () => {
+ const root=document.createElement('div');document.body.append(root);
+ root.innerHTML='<div class="practice-layout" data-section="build"><nav class="practice-index"><button data-section="build"><small>Build</small></button></nav><details data-panel="build"><summary>Habits</summary><button data-action="increment-item"><span>+3</span></button></details></div>';
+ const panel=root.querySelector('details');let scrolls=0;
+ panel.scrollIntoView=()=>{scrolls++;};
+ // Exercise the actual delegated handler without starting authentication or network requests.
+ const source=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
+ const handler=source.slice(source.indexOf("root.addEventListener('click',event=>{"),source.indexOf('function render()'));
+ assert.ok(handler.includes('scrollIntoView'));
+ new Function('root','window',handler)(root,window);
+ root.querySelector('[data-action] span').click();
+ assert.equal(scrolls,0);assert.equal(panel.open,false);
+ root.querySelector('summary').click();assert.equal(scrolls,0);
+ root.querySelector('nav small').click();
+ assert.equal(scrolls,1);assert.equal(panel.open,true);
+});
 const quantity = {
   id: "quantity",
   label: "Quantity",

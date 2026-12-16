@@ -4,7 +4,7 @@ import { Window } from 'happy-dom';
 import { habitSummary, measurementTotals, weekStart, dayConfiguration } from '../src/habits.js';
 import { activityForm } from '../src/forms.js';
 import { outcomeForm, boundaryCard, reflectionForm } from '../src/habit-ui.js';
-import { smallStepAction, balancePanel, renderView } from '../src/views.js';
+import { smallStepAction, balancePanel, renderView, panelState, targetSummary } from '../src/views.js';
 import { createGuestStore } from '../src/guest.js';
 import { localDay, onDay } from '../src/lib.js';
 import { searchLogs } from '../src/journal.js';
@@ -245,4 +245,27 @@ it('saves habit routine cues and shows them safely without requiring both',async
  assert.match(habitPlan(saved),/After prayer/);
  assert.doesNotMatch(habitPlan(saved),/middot/);
  assert.match(habitPlan({plan_when:'<script>'}),/&lt;script&gt;/);
+});
+
+it('highlights preparation, partial goals and completion independently for each item',()=>{
+ const a=habit(),day=days[0],item={id:'one',name:'One',goal:9,goal_period:'daily'};
+ const other={...item,id:'two',name:'Two'};
+ const data=dataFor(a);delete data.revisions;
+ const state=i=>{const box=document.createElement('div');box.innerHTML=targetSummary(a,i,data,day,true);return box.firstElementChild.dataset.progress;};
+ assert.equal(state(item),'idle');
+ data.logs=[log(a,day,{item_id:item.id,entry_type:'started',values:{}})];
+ assert.equal(state(item),'started');assert.equal(state(other),'idle');
+ data.logs.push(log(a,day,{item_id:item.id,values:{q:3}}));
+ assert.equal(state(item),'started');
+ data.logs.push(log(a,day,{item_id:item.id,values:{q:6}}));
+ assert.equal(state(item),'complete');assert.equal(state(other),'idle');
+ data.logs.pop();assert.equal(state(item),'started');
+ data.logs=[];assert.equal(state(item),'idle');
+ data.logs=[log(a,days[1],{item_id:item.id,values:{q:9}})];
+ assert.equal(state(item),'idle');
+ assert.equal(panelState(a,null,[log(a,day,{values:{q:3}})]),'started');
+ const done={...a,quantity_field_id:null,daily_goal:null,fields:[{id:'done',type:'boolean',required:true,default_value:true}]};
+ assert.equal(panelState(done,null,[log(done,day,{values:{done:false}})]),'idle');
+ assert.equal(panelState(done,null,[log(done,day,{entry_type:'started',values:{}})]),'started');
+ assert.equal(panelState(done,null,[log(done,day,{values:{done:true}})]),'complete');
 });

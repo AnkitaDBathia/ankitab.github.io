@@ -62,8 +62,21 @@ export function balancePanel(activity,item,data) {
   return `<div class="balance-counter"><div class="balance-inline"><strong>Available: ${h(available)}</strong>${!activity.archived&&!item?.archived?`<button type="button" data-action="balance-add" data-id="${h(id)}">Add other</button><button type="button" data-action="balance-use" data-id="${h(id)}" ${available<=0?'disabled':''}>Use</button>`:''}</div><details><summary>Balance details</summary><strong>Lifetime: ${h(lifetime)}</strong>${[...deposits,...usages].sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at)).map(l=>`<div>${h(localDay(l.occurred_at,data.settings.timezone))} &middot; ${l.entry_type==='used'?'Used':'Added'} ${h(amount(l))}</div>`).join('')||'<small>No transactions yet</small>'}</details></div>`;
 }
 
+// Preparation is progress, but never completion. Quantity-only habits without
+// a target remain in progress because there is no completion threshold.
+export function panelState(activity, item, logs, progress = null) {
+  const entries=logs.filter(l=>l.activity_id===activity.id&&(!item||l.item_id===item.id));
+  if(progress?.remaining===0) return 'complete';
+  if(!progress&&!item&&quickDoneValues(activity)&&completed(entries,activity.id)) return 'complete';
+  if(progress?.value>0||entries.some(l=>l.entry_type==='started')||
+    (activity.quantity_field_id?total(entries,activity.id,item?.id)>0:completed(entries,activity.id))) return 'started';
+  return 'idle';
+}
+const panelLabel = state => state==='complete'?'&#10003; Completed':state==='started'?'In progress':'';
+
 export function targetSummary(activity, item, data, day, showLog = false) {
   const bank=(item?habitPlan(item):'')+balancePanel(activity,item,data)+(item?smallStepAction(activity,item,data.logs.filter(l=>habitDay(l,data.settings.timezone)===day)):"" );
+  const daily=data.logs.filter(l=>habitDay(l,data.settings.timezone)===day);
   const canLog=!activity.archived && !item?.archived;
   const unavailable=()=>`<div class="target-summary" data-view-key="target-${h(item?.id ?? activity.id)}"><small>${h(item?.name??activity.name)}</small><small class="muted">Historical target unavailable</small>${bank}</div>`;
   if(Array.isArray(data.revisions)) {
@@ -90,8 +103,9 @@ export function targetSummary(activity, item, data, day, showLog = false) {
     day,
     data.settings.timezone,
   );
-  if (!progress) return bank ? `<div class="target-summary" data-view-key="target-${h(item?.id ?? activity.id)}"><small>${h(item?.name??activity.name)}</small>${bank}</div>` : "";
-  return `<div class="target-summary" data-view-key="target-${h(item?.id ?? activity.id)}"><small>${showLog && item && activity.seed_key === "mantra" ? favouriteButton(item) : ""}${item ? `${h(item.name)} - ` : ""}${progress.daily ? "Daily" : "Overall"} target: ${progress.value.toLocaleString()} / ${progress.goal.toLocaleString()} ${h(activity.quantity_field_id ? activity.unit : "entries")}</small><div class="target-action"><strong>${h(progress.text)}</strong>${showLog && item && !item.archived && !activity.archived ? `<div class="quick-amounts">${quickAmounts(progress.goal, progress.remaining, item.quick_amounts).map(amount => `<button type="button" class="target-log" data-action="increment-item" data-id="${h(item.id)}" data-amount="${amount}" aria-label="Add ${amount} to ${h(item.name)}">+${amount}${amount === progress.remaining ? " to finish" : ""}</button>`).join("")}</div>` : ""}</div><progress aria-label="${h(item?.name ?? activity.name)} target" max="${progress.goal}" value="${Math.max(0, Math.min(progress.goal, progress.value))}"></progress>${bank}</div>`;
+  if (!progress) return bank ? `<div data-progress="${panelState(activity,item,daily)}" class="target-summary" data-view-key="target-${h(item?.id ?? activity.id)}"><small>${h(item?.name??activity.name)}</small>${bank}</div>` : "";
+  const status=panelState(activity,item,daily,progress);
+  return `<div class="target-summary" data-progress="${status}" data-view-key="target-${h(item?.id ?? activity.id)}"><small>${showLog && item && activity.seed_key === "mantra" ? favouriteButton(item) : ""}${item ? `${h(item.name)} - ` : ""}${progress.daily ? "Daily" : "Overall"} target: ${progress.value.toLocaleString()} / ${progress.goal.toLocaleString()} ${h(activity.quantity_field_id ? activity.unit : "entries")}</small><div class="target-action"><strong>${status==='complete'?'&#10003; ':''}${h(progress.text)}</strong>${showLog && item && !item.archived && !activity.archived ? `<div class="quick-amounts">${quickAmounts(progress.goal, progress.remaining, item.quick_amounts).map(amount => `<button type="button" class="target-log" data-action="increment-item" data-id="${h(item.id)}" data-amount="${amount}" aria-label="Add ${amount} to ${h(item.name)}">+${amount}${amount === progress.remaining ? " to finish" : ""}</button>`).join("")}</div>` : ""}</div><progress aria-label="${h(item?.name ?? activity.name)} target" max="${progress.goal}" value="${Math.max(0, Math.min(progress.goal, progress.value))}"></progress>${bank}</div>`;
 }
 function cardTargets(activity, data, day) {
   return (
@@ -110,10 +124,12 @@ function dashboard(data, state, active, daily) {
     const done = !!quickDoneValues(a), count = daily.filter(l=>l.activity_id===a.id&&l.entry_type!=="started").length;
     const metric = done ? (completed(daily,a.id)?'Done':daily.some(l=>l.activity_id===a.id&&l.entry_type==='started')?'Started':'Not yet') : `${a.quantity_field_id?total(daily,a.id):count} ${a.quantity_field_id?a.unit:'entries'}`;
     const targets = cardTargets(a,data,day);
-    const heading = `<div class="habit-row-heading">${cardIcon(a)}<div><a href="#activity/${h(a.id)}"><strong>${h(a.name)}</strong></a><small>${h(metric)}${!scheduled(configurationAt(data,a,day)??a,day)?' · Not scheduled':''}</small>${habitPlan(a)}</div></div>`;
+    const cfg=Array.isArray(data.revisions)?dayConfiguration(data,a,day):a;
+    const status=a.item_based?'idle':panelState(a,null,daily,cfg?goalProgress({...a,...cfg},null,data.logs,day,data.settings.timezone):null);
+    const heading = `<div class="habit-row-heading">${cardIcon(a)}<div><a href="#activity/${h(a.id)}"><strong>${h(a.name)}</strong></a><small>${h(metric)}${!a.item_based&&status!=='idle'?` ? ${panelLabel(status)}`:''}${!scheduled(configurationAt(data,a,day)??a,day)?' · Not scheduled':''}</small>${habitPlan(a)}</div></div>`;
     const actions = activityAction(a,daily,'card-action',true);
     if (a.item_based && targets) return `<article class="habit-row item-habit" data-view-key="habit-${h(a.id)}"><div class="habit-row-top">${heading}${actions}</div>${panel(`items-${a.id}`,a.seed_key==='mantra'?'Mantras and quick add':'Items and targets',`${data.items.filter(i=>i.activity_id===a.id&&!i.archived&&i.goal).length} targets`, `<div class="item-target-grid">${targets}</div>`)}</article>`;
-    return `<article class="habit-row" data-view-key="habit-${h(a.id)}"><div class="habit-row-top">${heading}${actions}</div>${targets}</article>`;
+    return `<article class="habit-row" data-progress="${status}" data-view-key="habit-${h(a.id)}"><div class="habit-row-top">${heading}${actions}</div>${targets}</article>`;
   };
   const labels={build:'Build · Positive habits',maintain:'Maintain · Healthy boundaries',replace:'Replace · Healthier choices'};
   const sections=Object.entries(labels).filter(([type])=>active.some(a=>typeOf(a)===type));

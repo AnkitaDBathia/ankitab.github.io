@@ -106,7 +106,7 @@ function updatePracticeArt() {
 window.addEventListener('scroll',()=>{ if(!scrollFrame) scrollFrame=requestAnimationFrame(updatePracticeArt); },{passive:true});
 window.addEventListener('resize',()=>{ if(!scrollFrame) scrollFrame=requestAnimationFrame(updatePracticeArt); });
 root.addEventListener('click',event=>{
-  const button=event.target.closest('[data-section]');
+  const button=event.target.closest('.practice-index button[data-section]');
   if(!button) return;
   const panel=root.querySelector(`details[data-panel="${button.dataset.section}"]`);
   if(panel) { panel.open=true; panel.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'}); }
