@@ -1,3 +1,4 @@
+import { enjoymentOptions, commitmentOptions } from './coach-rules.js';
 import { habitPlanFields, readHabitPlan, habitPlan, h, icon, input, textarea, select, checkbox, valueOf, checked, sheet, button, symbols, readValues, fieldControl } from './ui.js';
 import { typeOf, outcomes, outcomeLabel, habitDay, scheduled, dayConfiguration, measurementTotals, habitSummary, weekStart, validateHabit } from './habits.js';
 import { automaticOccurrence } from './tracking.js';
@@ -5,14 +6,23 @@ import { validateFields } from './lib.js';
 
 export function habitConfig(save,activity,buildEditor) {
   const {form,close}=sheet(activity?.id?'Edit habit':'Create habit',`
+    <p class="muted">Choose a practice you can repeat on an ordinary day. Start small and choose days that fit your routine.</p>
     ${input('Habit name','name',activity?.name,'text','required maxlength="100"')}
     ${select('Habit type','habit_type',[['build','Build — develop a positive habit'],['maintain','Maintain — keep a boundary'],['replace','Replace — choose a healthier response']],typeOf(activity))}
     <div data-maintain>${textarea('Boundary or rule','boundary',activity?.boundary)}</div>
     <div data-replace>${textarea('Unwanted behaviour or trigger','unwanted_behavior',activity?.unwanted_behavior)}${textarea('Healthy replacement','replacement',activity?.replacement)}${input('Optional measurement unit','unit',activity?.unit,'text','placeholder="e.g. minutes or pages"')}</div>
     <div data-build>${input('Small starting step (optional)','small_step',activity?.small_step,'text','maxlength="200" placeholder="e.g. Put on my yoga clothes"')}<p class="muted">Preparation only: records Started, not completion. For actual chants, pages or minutes, use normal quantity logging.</p>${button('Tracking options and goals','build-options')}</div>
+    <p class="muted">Attach practice to something you already do, such as after breakfast. Keep the place convenient.</p>
     ${habitPlanFields(activity)}
-    <details><summary>More options</summary>${textarea('Description','description',activity?.description)}${input('Category (optional)','category',activity?.category,'text','maxlength="100"')}${select('Icon','icon',Object.entries(symbols).map(([key,val])=>[key,`${val} ${key}`]),activity?.icon??'sparkles')}
-    <fieldset><legend>Applicable days</legend><div class="habit-days">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,i)=>checkbox(label,`day-${i}`,(activity?.applicable_days??[0,1,2,3,4,5,6]).includes(i))).join('')}</div></fieldset>
+    <fieldset><legend>Which days can I realistically practise?</legend><div class="habit-days">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,i)=>checkbox(label,`day-${i}`,(activity?.applicable_days??[0,1,2,3,4,5,6]).includes(i))).join('')}</div></fieldset>
+    <details><summary>Make it easier to keep going (optional)</summary>
+    <p class="muted">Choose one useful idea, or skip this. Make the next practice easy to notice, easy to start and pleasant to return to.</p>
+    ${select('An idea to try','support_idea',[['','Choose an idea'],['why-care','Why: become someone who takes care of myself'],['why-learn','Why: become someone who keeps learning'],['why-steady','Why: show up regularly for something that matters'],['cue','Cue: keep my book, mat or mala where I will notice it'],['prepare','Prepare: leave the materials ready after each practice'],['friction','Simplify: choose the book, recording or routine beforehand'],...enjoymentOptions('general'),...commitmentOptions],'')}
+    <p class="muted">For example: leave your journal and pen ready, or arrange a walk with a friend. For meditation or chanting, choose quiet comfort rather than distracting entertainment.</p>
+    <button type="button" data-support-note>Add idea to my notes</button>
+    ${textarea('My practice notes (optional)','description',activity?.description)}
+    <p class="muted">Edit or remove ideas here. These are arrangements you make yourself; no bookings, blockers or reminders are activated.</p></details>
+    <details><summary>Appearance and other options</summary>${input('Category (optional)','category',activity?.category,'text','maxlength="100"')}${select('Icon','icon',Object.entries(symbols).map(([key,val])=>[key,`${val} ${key}`]),activity?.icon??'sparkles')}
     ${checkbox('Show on dashboard','show_on_dashboard',activity?.show_on_dashboard!==false)}</details>
     <p class="muted">Earlier dates keep their recorded settings. A habit with history keeps its type.</p>
     <button type="submit" class="primary wide">Save habit</button>`,async()=>{await save(draft(),activity?.id);});
@@ -30,6 +40,14 @@ export function habitConfig(save,activity,buildEditor) {
   }
   function update(){ const type=valueOf(form,'habit_type'); for(const key of ['build','maintain','replace']) form.querySelector(`[data-${key}]`).hidden=type!==key; }
   form.addEventListener('change',update);
+  form.querySelector('[data-support-note]').onclick=()=>{
+    const idea=form.elements.support_idea;
+    if(!idea.value)return;
+    const note=`Support: ${idea.options[idea.selectedIndex].text}.`;
+    const field=form.elements.description;
+    if(!field.value.split('\n').includes(note))field.value=[field.value,note].filter(Boolean).join('\n');
+    idea.value='';
+  };
   form.querySelector('[data-action="build-options"]').onclick=()=>{
     try {const row=draft();close();buildEditor((changes,id)=>save({...row,...changes,habit_type:'build'},id),row);}
     catch(e){form.querySelector('.error').textContent=e.message;}

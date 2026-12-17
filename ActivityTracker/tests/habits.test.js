@@ -269,3 +269,21 @@ it('highlights preparation, partial goals and completion independently for each 
  assert.equal(panelState(done,null,[log(done,day,{entry_type:'started',values:{}})]),'started');
  assert.equal(panelState(done,null,[log(done,day,{values:{done:true}})]),'complete');
 });
+
+it('keeps manual support optional, editable and deduplicated without losing existing notes',async()=>{
+ let saved;const a={...habit(),description:'My original notes'};
+ activityForm(async row=>{saved=row;},a);
+ const form=document.querySelector('dialog form');
+ assert.equal(form.elements['day-1'].closest('details'),null);
+ form.elements.support_idea.value='prepare';
+ form.querySelector('[data-support-note]').click();
+ const notes=form.elements.description.value;
+ assert.match(notes,/My original notes/);assert.match(notes,/leave the materials ready/);
+ form.elements.support_idea.value='prepare';form.querySelector('[data-support-note]').click();
+ assert.equal(form.elements.description.value,notes);
+ form.elements.description.value='My own practical arrangement';
+ form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+ await new Promise(r=>setTimeout(r,0));
+ assert.equal(saved.description,'My own practical arrangement');
+ assert.equal(saved.support_idea,undefined);assert.equal(saved.daily_goal,a.daily_goal);
+});

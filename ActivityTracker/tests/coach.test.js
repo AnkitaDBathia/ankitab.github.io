@@ -113,3 +113,17 @@ it('has no AI transport, model schema or API credential requirements in the guid
  }
  const data=readFileSync(new URL('../src/data.js',import.meta.url),'utf8');assert.doesNotMatch(data,/askHabitCoach|functions\.invoke/);
 });
+
+it('responds to fading motivation with compatible support, and treats exhaustion separately',()=>{
+ const j=journey({habit:'mantra',obstacle:'motivation',motivationCause:'bored',support:'enjoy',supportDetail:'space'});
+ assert.match(j.result.plan.description,/peaceful, comfortable/);
+ assert.ok(!j.trace.find(q=>q.id==='supportDetail').options.some(o=>/show|snack|music/i.test(o.label)));
+ const tired=journey({habit:'yoga',obstacle:'motivation',motivationCause:'tired'});
+ assert.ok(tired.trace.some(q=>q.id==='capacity'));
+ assert.ok(!tired.trace.some(q=>q.id==='support'));
+ const skip=journey({habit:'read',obstacle:'motivation',motivationCause:'results',support:'skip'});
+ assert.ok(!skip.trace.some(q=>q.id==='supportDetail'));
+ assert.doesNotMatch(skip.result.plan.description,/Your chosen support/);
+ const commit=journey({habit:'walk',obstacle:'motivation',motivationCause:'bored',support:'commit',supportDetail:'buddy'});
+ assert.match(commit.result.plan.description,/Agree a realistic practice time/);
+});

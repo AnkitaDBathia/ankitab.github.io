@@ -21,7 +21,15 @@ const schedules=[['daily','Every day'],['weekdays','Monday to Friday'],['mwf','M
 const daySets={daily:[0,1,2,3,4,5,6],weekdays:[1,2,3,4,5],mwf:[1,3,5],tuesat:[2,6],weekend:[0,6]};
 const boundaries={meals:'Keep meals phone-free',bed:'Keep the last 30 minutes before bed phone-free',study:'Keep my phone away during a study or work session'};
 const replacements={breathe:'Pause and take three slow breaths',read:'Read one paragraph',stand:'Stand up and take a short break',water:'Put the phone down and drink some water'};
-export function barrierFor(a){return a.obstacle==='unsure'?({forgot:'forget',drained:'tired',busy:'time',delay:'starting'}[a.recall]??a.experiment):a.obstacle;}
+export function enjoymentOptions(habit) {
+ return habit==='walk'?[['friend','Walk with a friend'],['route','Choose a route I enjoy']]:
+ ['mantra','meditate','yoga'].includes(habit)?[['space','Use a peaceful, comfortable practice space'],['company','Arrange quiet practice alongside someone']]:
+ habit==='read'?[['book','Choose a book I genuinely want to read'],['space','Use a comfortable reading spot']]:
+ [['space','Make the practice setting pleasant'],['company','Practise alongside someone supportive']];
+}
+export const commitmentOptions=[['buddy','Agree a realistic practice time with someone'],['phone','Arrange to leave my phone outside the practice space'],['block','Set up a website blocker during practice']];
+const motivationChoices = a => a.support==='enjoy'?enjoymentOptions(a.habit):commitmentOptions;
+export function barrierFor(a){return a.obstacle==='motivation'&&['tired','time'].includes(a.motivationCause)?a.motivationCause:a.obstacle==='unsure'?({forgot:'forget',drained:'tired',busy:'time',delay:'starting'}[a.recall]??a.experiment):a.obstacle;}
 export function effectiveTime(a){return ['earlier','break'].includes(a.adjust)?(a.adjust==='earlier'?'morning':'break'):a.time;}
 function sizeRows(a){
  const p=profiles[a.habit],hard=['tired','time','starting','target'].includes(barrierFor(a))||a.length==='long';
@@ -44,9 +52,10 @@ export function nextQuestion(a={}) {
  if(!a.experience)return q('experience','What is your experience with this habit?',[['new','I am starting fresh'],['sometimes','I practise occasionally'],['restart','I used to be regular and want to return'],['regular','I already practise, but want a more workable routine']]);
  if(!a.obstacle)return q('obstacle',a.habit==='wake'?'What usually gets in the way of getting up when you intend to?':a.experience==='new'?'What seems most likely to get in the way?':'What most often gets in the way?',
  a.habit==='wake'?[['late','I stay up later than intended'],['snooze','I wake up but go back to sleep'],['irregular','My sleep schedule changes'],['tired','I still feel exhausted'],['unsure','I am not sure']]:
- [['forget','I forget'],['tired','I feel exhausted'],['time','My day feels too full'],['starting','I remember, but keep putting it off'],['distraction','I get distracted'],['target','My usual target feels too much'],['irregular','My routine changes from day to day'],['unsure','I am not sure']]);
+ [['motivation','My initial enthusiasm fades'],['forget','I forget'],['tired','I feel exhausted'],['time','My day feels too full'],['starting','I remember, but keep putting it off'],['distraction','I get distracted'],['target','My usual target feels too much'],['irregular','My routine changes from day to day'],['unsure','I am not sure']]);
  if(a.obstacle==='unsure'&&!a.recall)return q('recall','Think of the last opportunity you missed. What happened first?',[['forgot','I only remembered later'],['drained','I remembered but had no energy'],['busy','Something else took the time'],['delay','I kept telling myself I would start later'],['unknown','I cannot identify a pattern yet']]);
  if(a.recall==='unknown'&&!a.experiment)return q('experiment','Which small experiment would you prefer to try first?',[['forget','Make the cue easier to notice'],['starting','Make the first action easier'],['time','Find a place in my existing routine']],'This is an experiment you choose, not a diagnosis of the problem.');
+ if(a.obstacle==='motivation'&&!a.motivationCause)return q('motivationCause','What feels different once the initial enthusiasm wears off?', [['bored','The practice feels dull'],['results','I do not notice results yet'],['tired','I run out of energy'],['time','Other responsibilities take over']], 'The next step depends on what is difficult, rather than assuming you need more willpower.');
  const b=barrierFor(a);
  if(a.habit==='wake'||a.habit==='sleep') {
   if(!a.rest)return q('rest',a.habit==='sleep'?'Does your current evening routine leave enough time for rest?':'Would an earlier morning reduce the sleep opportunity you currently have?', a.habit==='sleep'?[['protect','Not reliably'],['enough','Yes, but I want a steadier routine'],['unsure','I am not sure']]:[['protect','Yes, unless I also move bedtime earlier'],['enough','No, I can leave enough time for rest'],['unsure','I am not sure']], 'We should not build the plan around getting less rest.');
@@ -78,6 +87,10 @@ export function nextQuestion(a={}) {
  if(profileNeedsSizeCheck(a)&&!a.sizeCheck)return q('sizeCheck','You chose a larger amount after describing a demanding situation. How would you like to proceed?', [['keep','Keep this amount - it feels realistic to me'],['smaller','Use the smallest amount while I establish the routine']], 'Your preference matters; we will not silently reduce your target.');
  if(!a.schedule)return q('schedule',a.adjust==='fewer'?'Which fewer days would you like to commit to?':'Which days feel realistic?',schedules, a.capacity==='packed'||b==='tired'?'Leave room for responsibilities and recovery; daily is not required.':'Choose days you expect to be available.');
  if(a.adjust==='fewer'&&a.schedule==='daily'&&!a.frequencyCheck)return q('frequencyCheck','You chose fewer days earlier, then selected every day. Which should the plan follow?', [['daily','Keep every day - I have reconsidered'],['fewer','Use Monday, Wednesday and Friday for now']], 'Let us resolve the difference rather than silently choosing for you.');
+ if(a.obstacle==='motivation'&&['bored','results'].includes(a.motivationCause)) {
+  if(!a.support)return q('support','What would help you keep returning to the practice?', [['enjoy','Make the practice itself more enjoyable'],['commit','Arrange support beforehand'],['skip','Keep my plan simple for now']], a.motivationCause==='results'?'Visible results can take time. Choose support that makes the practice worthwhile now; results are not guaranteed.':'Choose something that fits the practice and does not distract from it.');
+  if(a.support!=='skip'&&!a.supportDetail)return q('supportDetail',a.support==='enjoy'?'Which pairing would you enjoy during practice?':'Which arrangement would you willingly make?', [...motivationChoices(a),['skip','None needed for now']], 'This is a plan for you to arrange, not something the app books or enforces.');
+ }
  if(!a.cue)return q('cue',b==='forget'?'What visible cue would help you notice the moment?':'What would make the next practice easier to begin?',
   [['ready',p.prep],['note','Place a short reminder where I will see it'],['phone','Put the phone away from the practice spot'],['existing','Use my chosen routine as the cue'],['skip','No extra cue for now']],a.distraction==='phone'?'Putting the phone aside can address the interruption you identified.':a.startBlock==='setup'?'You said setup gets in the way; preparing in advance may help.':'Keep preparation simple enough to repeat.');
  if(!a.small && !p.type)return q('small','Would you like a separate starting-step button?', [['yes',p.step],['no','No - I will record only the actual practice']], 'This records preparation as Started. It never completes the habit or adds to a counter.');
@@ -125,6 +138,8 @@ export function suggestPlan(a){
  if(!a.size&&profile.sizes)unresolved.push('No amount chosen: record actual quantities without a daily target for now.');
  if(!when)unresolved.push('When is not chosen yet.');if(!where)unresolved.push('Where is not chosen yet.');
  if(!a.obstacle)unresolved.push('We have not explored the main obstacle yet.');
+ const support=motivationChoices(a).find(([key])=>key===a.supportDetail)?.[1];
+ if(support)reasons.push(`Your chosen support: ${support}. Arrange this yourself; the app does not enforce it.`);
  const purpose={spiritual:'Nurture my spiritual practice',calm:'Make room for calm or focus',energy:'Make room for rest and daily responsibilities',care:'Take care of myself',learn:'Learn and grow',consistent:'Show up regularly'}[a.purpose];
  const preparation=a.cue==='ready'?profile.prep:a.cue==='note'?'Place a visible reminder at the chosen spot':a.cue==='phone'?'Put the phone away from the practice spot':a.cue==='existing'?'Use the chosen routine as the cue':'';
  const boundary=boundaries[a.boundary]??'';
